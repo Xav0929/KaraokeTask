@@ -1,0 +1,53 @@
+SINGALONG KARAOKE — PROJECT GUIDE
+
+The required application stack is:
+  backend/  Laravel web application, REST API, and PostgreSQL database
+  mobile/   Expo / React Native application using that same API
+
+The Laravel Blade application in backend/ is the web application. The Expo
+application in mobile/ is the mobile client; both use the same Laravel backend.
+
+BACKEND SETUP
+1. Install PHP 8.3+, Composer, and PostgreSQL.
+2. In backend/, install PHP dependencies:
+     composer install
+3. Copy .env.example to .env, create a PostgreSQL database named singalong,
+   and set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, and DB_PASSWORD.
+4. Generate the application key and create the schema/catalog categories:
+     php artisan key:generate
+     php artisan migrate --seed
+5. Start Laravel:
+     php artisan serve --host=0.0.0.0
+6. Register a normal account, then grant administrator access from backend/:
+     php artisan users:promote-admin your-email@example.com
+7. For development on a phone, allow port 8000 through the computer firewall.
+   The mobile device and computer should be on the same network.
+
+MOBILE SETUP
+1. Install Node.js 20+ and npm.
+2. In mobile/, create a .env file with the API URL reachable from the device:
+     EXPO_PUBLIC_API_URL=http://<computer-LAN-IP>:8000/api
+   For production, use HTTPS.
+3. Install and start Expo:
+     npm install
+     npx expo start
+4. Open the app in Expo Go on a phone or emulator. Do not use localhost as the
+   API host on a physical phone; use the computer's LAN IP instead.
+5. Check TypeScript before sharing changes:
+     npx tsc --noEmit
+
+SHARED DATA AND MEDIA
+The Laravel web app and Expo app use the same PostgreSQL records for accounts,
+songs, playlists, favorites, queue items, and listening history. API clients
+authenticate with Laravel Sanctum bearer tokens; the web app uses Laravel
+sessions against the same users table.
+
+Song playback uses an official YouTube embedded player or a licensed HTTPS media
+reference. YouTube audio is never extracted or downloaded. Add lyric cues only
+when their rights are verified, and record the rights/license and source links
+before publishing a song.
+
+TESTS
+Run the backend feature suite from backend/:
+  php artisan test
+

@@ -1,0 +1,49 @@
+<?php
+
+use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\HomeController;
+use App\Http\Controllers\Web\LibraryController;
+use App\Http\Controllers\Web\PlaylistController;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsAdmin;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/songs/{song}', [LibraryController::class, 'show'])->name('songs.show');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'loginForm'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::get('/register', [AuthController::class, 'registerForm'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+});
+
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/account', [AuthController::class, 'account'])->name('account');
+    Route::put('/account', [AuthController::class, 'updateAccount'])->name('account.update');
+
+    Route::post('/songs/{song}/play', [LibraryController::class, 'play'])->name('songs.play');
+    Route::post('/songs/{song}/favorites', [LibraryController::class, 'favorite'])->name('songs.favorite');
+    Route::delete('/songs/{song}/favorites', [LibraryController::class, 'unfavorite'])->name('songs.unfavorite');
+    Route::post('/songs/{song}/queue', [LibraryController::class, 'addToQueue'])->name('songs.queue');
+    Route::get('/queue', [HomeController::class, 'queue'])->name('queue');
+    Route::delete('/queue/{item}', [LibraryController::class, 'removeFromQueue'])->name('queue.remove');
+
+    Route::post('/playlists', [PlaylistController::class, 'store'])->name('playlists.store');
+    Route::put('/playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');
+    Route::delete('/playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
+    Route::post('/playlists/{playlist}/songs/{song}', [PlaylistController::class, 'addSong'])->name('playlists.songs.add');
+    Route::delete('/playlists/{playlist}/songs/{song}', [PlaylistController::class, 'removeSong'])->name('playlists.songs.remove');
+
+    Route::prefix('admin')->name('admin.')->middleware(EnsureUserIsAdmin::class)->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::post('/songs', [AdminController::class, 'storeSong'])->name('songs.store');
+        Route::put('/songs/{song}', [AdminController::class, 'updateSong'])->name('songs.update');
+        Route::delete('/songs/{song}', [AdminController::class, 'deleteSong'])->name('songs.destroy');
+        Route::post('/categories', [AdminController::class, 'storeCategory'])->name('categories.store');
+        Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.destroy');
+        Route::patch('/users/{user}/status', [AdminController::class, 'updateUserStatus'])->name('users.status');
+    });
+});

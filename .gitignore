@@ -1,0 +1,27 @@
+# Environment and credentials
+/backend/.env
+/mobile/.env
+/mobile/.env.*
+
+# PHP / Laravel
+/backend/vendor/
+/backend/node_modules/
+/backend/public/build/
+/backend/database/*.sqlite
+/backend/bootstrap/cache/*.php
+/backend/storage/framework/cache/data/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/storage/logs/*.log
+/backend/.phpunit.result.cache
+
+# Expo / React Native
+/mobile/node_modules/
+/mobile/.expo/
+/mobile/.expo-shared/
+/mobile/dist/
+
+# General build and editor files
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
