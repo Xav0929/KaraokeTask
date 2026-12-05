@@ -10,11 +10,14 @@
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
 <div class="app-shell">
     @unless(request()->routeIs('login', 'register'))
-        <aside class="sidebar">
-            <a class="brand" href="{{ route('home') }}" aria-label="Singalong home">
-                <span class="brand-mark">♫</span>
-                <span>singalong<span class="brand-period">.</span></span>
-            </a>
+        <aside class="sidebar" id="app-sidebar" aria-label="Sidebar navigation">
+            <div class="sidebar-header">
+                <a class="brand" href="{{ route('home') }}" aria-label="Singalong home">
+                    <span class="brand-mark">♫</span>
+                    <span>singalong<span class="brand-period">.</span></span>
+                </a>
+                <button class="drawer-close" type="button" aria-label="Close navigation menu" data-drawer-close>✕</button>
+            </div>
             <div class="sidebar-label">YOUR SPACE</div>
             <nav class="primary-nav" aria-label="Main navigation">
                 <a class="nav-item {{ request()->routeIs('home') && request('view', 'discover') === 'discover' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'discover']) }}"><span class="nav-symbol">⌕</span><span>Discover</span></a>
@@ -69,16 +72,20 @@
                 @endauth
             </div>
         </aside>
+        <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
     @endunless
 
     <section class="main-panel">
         @unless(request()->routeIs('login', 'register'))
             <header class="topbar">
-            <div class="mobile-brand">
-                <a class="brand-mark" href="{{ route('home') }}" aria-label="Singalong home">♫</a>
-                <strong>singalong<span class="brand-period">.</span></strong>
-            </div>
-            <div class="breadcrumbs"><a href="{{ route('home') }}">Home</a><span> / </span><strong>@yield('title', 'Discover')</strong></div>
+                <div class="topbar-start">
+                    <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar" data-drawer-open>☰</button>
+                    <a class="mobile-brand" href="{{ route('home') }}" aria-label="Singalong home">
+                        <span class="brand-mark">♫</span>
+                        <span>singalong<span class="brand-period">.</span></span>
+                    </a>
+                    <div class="breadcrumbs"><a href="{{ route('home') }}">Home</a><span> / </span><strong>@yield('title', 'Discover')</strong></div>
+                </div>
             <div class="topbar-actions">
                 <form class="search-box" method="get" action="{{ route('home') }}">
                     <label class="sr-only" for="global-song-search">Search songs</label>
@@ -111,6 +118,9 @@
         @endunless
     </section>
 </div>
+@unless(request()->routeIs('login', 'register'))
+    <script src="{{ asset('js/nav.js') }}" defer></script>
+@endunless
 @stack('scripts')
 </body>
 </html>
