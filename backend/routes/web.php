@@ -9,9 +9,6 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/songs/{song}', [LibraryController::class, 'show'])->name('songs.show');
-
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'loginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -20,6 +17,9 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+    Route::get('/', [HomeController::class, 'index'])->name('home');
+    Route::get('/songs/{song}', [LibraryController::class, 'show'])->name('songs.show');
+
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/account', [AuthController::class, 'account'])->name('account');
     Route::put('/account', [AuthController::class, 'updateAccount'])->name('account.update');

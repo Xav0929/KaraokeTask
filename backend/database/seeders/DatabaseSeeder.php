@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Category;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -22,5 +23,109 @@ class DatabaseSeeder extends Seeder
                 ['name' => $name],
             );
         }
+
+        $this->seedSongs();
+    }
+
+    private function seedSongs(): void
+    {
+        // Paste the YouTube video ID (the part after v=) of a karaoke/instrumental video.
+        $videoIds = [
+            'Bahay Kubo' => '',
+            'Auld Lang Syne' => '',
+            'Jingle Bells' => '',
+            'Amazing Grace' => '',
+        ];
+
+        $songs = [
+            ['Bahay Kubo', 'Traditional', 'OPM', 'Tagalog', [
+                'Bahay kubo, kahit munti',
+                'Ang halaman doon ay sari-sari',
+                "Singkamas at talong, sigarilyas at mani",
+                'Sitaw, bataw, patani',
+                "Kundol, patola, upo't kalabasa",
+                'At saka meron pang labanos, mustasa',
+                'Sibuyas, kamatis, bawang at luya',
+                'Sa paligid-ligid ay puno ng linga',
+            ]],
+            ['Auld Lang Syne', 'Robert Burns (traditional)', 'Classics', 'English', [
+                'Should auld acquaintance be forgot,',
+                'and never brought to mind?',
+                'Should auld acquaintance be forgot,',
+                'and days of auld lang syne?',
+                'For auld lang syne, my dear,',
+                'for auld lang syne,',
+                "we'll take a cup of kindness yet,",
+                'for auld lang syne.',
+            ]],
+            ['Jingle Bells', 'James Lord Pierpont', 'Classics', 'English', [
+                'Dashing through the snow',
+                'In a one-horse open sleigh',
+                "O'er the fields we go",
+                'Laughing all the way',
+                'Jingle bells, jingle bells,',
+                'Jingle all the way',
+                'Oh what fun it is to ride',
+                'In a one-horse open sleigh',
+            ]],
+            ['Amazing Grace', 'John Newton', 'Classics', 'English', [
+                'Amazing grace, how sweet the sound',
+                'That saved a wretch like me',
+                'I once was lost, but now am found',
+                'Was blind, but now I see',
+            ]],
+        ];
+
+        foreach ($songs as [$title, $artist, $category, $language, $lines]) {
+            $videoId = $videoIds[$title] ?? '';
+
+            DB::table('songs')->updateOrInsert(
+                ['title' => $title, 'artist' => $artist],
+                [
+                    'category_id' => Category::where('slug', Str::slug($category))->value('id'),
+                    'language' => $language,
+                    'media_provider' => $videoId !== '' ? 'youtube' : null,
+                    'media_reference' => $videoId !== '' ? $videoId : null,
+                    'license_name' => 'Public domain (traditional/pre-1930)',
+                    'rights_verified_at' => now(),
+                    'is_published' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            );
+
+            $songId = DB::table('songs')
+                ->where('title', $title)->where('artist', $artist)->value('id');
+
+            DB::table('lyric_cues')->where('song_id', $songId)->delete();
+
+            foreach ($lines as $i => $text) {
+                DB::table('lyric_cues')->insert([
+                    'song_id' => $songId,
+                    'time_ms' => 2000 + ($i * 4000), // placeholder: one line every 4s
+                    'text' => $text,
+                    'position' => $i + 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        // Third-party karaoke video, played through the official YouTube embed. No lyrics stored.
+        DB::table('songs')->updateOrInsert(
+            ['title' => 'You And Me', 'artist' => 'Lifehouse'],
+            [
+                'category_id' => Category::where('slug', Str::slug('Pop'))->value('id'),
+                'language' => 'English',
+                'media_provider' => 'youtube',
+                'media_reference' => 'X-bdC2mfx1I',
+                'license_name' => 'YouTube embed (official player); lyrics not stored',
+                'license_url' => 'https://www.youtube.com/watch?v=X-bdC2mfx1I',
+                'rights_verified_at' => now(),
+                'is_published' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        );
     }
 }

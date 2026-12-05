@@ -12,7 +12,6 @@
                     <span class="brand-mark">♫</span>
                     <span>singalong<span class="brand-period">.</span></span>
                 </a>
-                <a href="{{ route('home') }}" class="auth-back-link"><span aria-hidden="true">←</span> Song library</a>
             </div>
             <nav class="auth-switcher" aria-label="Account access">
                 <a href="{{ route('login') }}" aria-current="page" class="auth-switch-active">Sign in</a>
