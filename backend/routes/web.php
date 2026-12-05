@@ -5,6 +5,8 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\LibraryController;
 use App\Http\Controllers\Web\PlaylistController;
+use App\Http\Controllers\Web\SongPayloadController;
+use App\Http\Controllers\Web\QueueAdvanceController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +31,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::delete('/songs/{song}/favorites', [LibraryController::class, 'unfavorite'])->name('songs.unfavorite');
     Route::post('/songs/{song}/queue', [LibraryController::class, 'addToQueue'])->name('songs.queue');
     Route::get('/queue', [HomeController::class, 'queue'])->name('queue');
+    Route::get('/songs/{song}/data', SongPayloadController::class)->name('songs.data');
     Route::delete('/queue/{item}', [LibraryController::class, 'removeFromQueue'])->name('queue.remove');
+    Route::post('/queue/next', QueueAdvanceController::class)->name('queue.next');
 
     Route::post('/playlists', [PlaylistController::class, 'store'])->name('playlists.store');
     Route::put('/playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');

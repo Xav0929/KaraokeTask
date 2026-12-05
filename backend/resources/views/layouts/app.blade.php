@@ -132,9 +132,43 @@
         @endunless
     </section>
 </div>
+@unless(request()->routeIs('login', 'register'))
+    <div class="gp gp--hidden" id="gp" data-kind="none" data-songs-url="{{ url('/songs') }}" data-next-url="{{ route('queue.next') }}" aria-label="Music player">
+        <div class="gp-stage" id="gp-stage">
+            <button type="button" class="gp-minimize" id="gp-minimize" aria-label="Minimize player">⌄</button>
+            <div class="gp-lyrics" aria-live="polite">
+                <p class="gp-line gp-prev" id="gp-prev"></p>
+                <p class="gp-line gp-current" id="gp-current">♪</p>
+                <p class="gp-line gp-next" id="gp-next"></p>
+            </div>
+        </div>
+        <div class="gp-video" id="gp-video"><div id="gp-yt"></div></div>
+        <audio id="gp-audio" preload="metadata"></audio>
+        <div class="gp-bar">
+            <button type="button" class="gp-info" id="gp-info" aria-label="Open player">
+                <span class="gp-art" aria-hidden="true">♫</span>
+                <span class="gp-text"><strong id="gp-title"></strong><small id="gp-artist"></small></span>
+            </button>
+            <div class="gp-controls">
+                <button type="button" id="gp-play" aria-label="Play or pause">▶</button>
+                <button type="button" id="gp-next-btn" aria-label="Next song">⏭</button>
+            </div>
+            <div class="gp-progress">
+                <span id="gp-time">0:00</span>
+                <input type="range" id="gp-seek" min="0" max="1000" value="0" aria-label="Seek">
+                <span id="gp-dur">0:00</span>
+            </div>
+            <input type="range" id="gp-vol" min="0" max="100" value="80" aria-label="Volume">
+            <button type="button" id="gp-full" aria-label="Fullscreen">⛶</button>
+            <button type="button" id="gp-expand" aria-label="Expand player">⌃</button>
+            <button type="button" id="gp-close" aria-label="Close player">✕</button>
+        </div>
+    </div>
+@endunless
 <script src="{{ asset('js/app.js') }}" defer></script>
 @unless(request()->routeIs('login', 'register'))
     <script src="{{ asset('js/nav.js') }}" defer></script>
+    <script src="{{ asset('js/gp.js') }}" defer></script>
 @endunless
 @stack('scripts')
 </body>

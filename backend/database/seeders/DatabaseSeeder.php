@@ -31,10 +31,15 @@ class DatabaseSeeder extends Seeder
     {
         // Paste the YouTube video ID (the part after v=) of a karaoke/instrumental video.
         $videoIds = [
-            'Bahay Kubo' => '',
+            'Bahay Kubo' => 'TQPc8hjQtR8',
             'Auld Lang Syne' => '',
             'Jingle Bells' => '',
             'Amazing Grace' => '',
+        ];
+
+        // Start time of each lyric line in milliseconds, per song (edit after watching the video).
+        $times = [
+            'Bahay Kubo' => [5000, 9000, 13000, 17000, 21000, 25000, 29000, 33000],
         ];
 
         $songs = [
@@ -86,7 +91,8 @@ class DatabaseSeeder extends Seeder
                     'language' => $language,
                     'media_provider' => $videoId !== '' ? 'youtube' : null,
                     'media_reference' => $videoId !== '' ? $videoId : null,
-                    'license_name' => 'Public domain (traditional/pre-1930)',
+                    'license_name' => 'Public domain song (traditional/pre-1930); video via YouTube embed',
+                    'license_url' => $videoId !== '' ? 'https://www.youtube.com/watch?v='.$videoId : null,
                     'rights_verified_at' => now(),
                     'is_published' => true,
                     'created_at' => now(),
@@ -102,7 +108,7 @@ class DatabaseSeeder extends Seeder
             foreach ($lines as $i => $text) {
                 DB::table('lyric_cues')->insert([
                     'song_id' => $songId,
-                    'time_ms' => 2000 + ($i * 4000), // placeholder: one line every 4s
+                    'time_ms' => ($times[$title][$i] ?? (2000 + $i * 4000)),
                     'text' => $text,
                     'position' => $i + 1,
                     'created_at' => now(),
