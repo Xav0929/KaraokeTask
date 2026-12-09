@@ -255,16 +255,33 @@
         const data = new FormData(f);
         if (e.submitter?.name) data.append(e.submitter.name, e.submitter.value);
 
+        const keepOpen = f.hasAttribute('data-no-reopen') ? null : f.closest('dialog')?.id;
+        const reopen = () => { if (keepOpen) document.getElementById(keepOpen)?.showModal(); };
+
         if ((f.getAttribute('method') || 'get').toLowerCase() === 'get') {
             const u = new URL(action);
             [...data.entries()].forEach(([k, v]) => { if (typeof v === 'string') u.searchParams.set(k, v); });
-            navigate(u.href);
+            navigate(u.href).then(reopen);
         } else {
-            navigate(action.href, { init: { method: 'POST', body: data } });
+            navigate(action.href, { init: { method: 'POST', body: data } }).then(reopen);
         }
     });
 
     window.addEventListener('popstate', () => navigate(location.href, { push: false }));
+
+    // Lobby page: refresh the shared queue every 5 seconds without touching the player.
+    setInterval(async () => {
+        const live = document.getElementById('lobby-live');
+        if (!live || document.hidden || document.querySelector('dialog[open], details[open]')) return;
+        try {
+            const res = await fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok || new URL(res.url).pathname !== location.pathname) return;
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const fresh = doc.getElementById('lobby-live');
+            if (fresh) live.replaceWith(document.importNode(fresh, true));
+            else navigate(location.href, { push: false }); // room was closed or you left it
+        } catch (e) { /* ignore, try again next tick */ }
+    }, 5000);
 
     // Opened /songs/{id} directly (or refreshed): load it into the player.
     const auto = document.querySelector('[data-gp-autoload]');

@@ -5,6 +5,8 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\LibraryController;
 use App\Http\Controllers\Web\PlaylistController;
+use App\Http\Controllers\Web\LobbyController;
+use App\Http\Controllers\Web\PlaylistDetailsController;
 use App\Http\Controllers\Web\SongPayloadController;
 use App\Http\Controllers\Web\QueueAdvanceController;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -37,6 +39,14 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
 
     Route::post('/playlists', [PlaylistController::class, 'store'])->name('playlists.store');
     Route::put('/playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');
+    Route::post('/playlists/{playlist}/details', PlaylistDetailsController::class)->name('playlists.details');
+
+    Route::post('/lobbies', [LobbyController::class, 'store'])->name('lobbies.store');
+    Route::post('/lobbies/join', [LobbyController::class, 'join'])->name('lobbies.join');
+    Route::delete('/lobbies/{lobby}', [LobbyController::class, 'destroy'])->name('lobbies.destroy');
+    Route::delete('/lobbies/{lobby}/leave', [LobbyController::class, 'leave'])->name('lobbies.leave');
+    Route::post('/lobbies/{lobby}/songs/{song}', [LobbyController::class, 'addSong'])->name('lobbies.songs.add');
+    Route::delete('/lobbies/{lobby}/queue/{item}', [LobbyController::class, 'removeItem'])->name('lobbies.queue.remove');
     Route::delete('/playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
     Route::post('/playlists/{playlist}/songs/{song}', [PlaylistController::class, 'addSong'])->name('playlists.songs.add');
     Route::delete('/playlists/{playlist}/songs/{song}', [PlaylistController::class, 'removeSong'])->name('playlists.songs.remove');

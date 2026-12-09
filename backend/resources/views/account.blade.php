@@ -14,7 +14,7 @@
         <div class="settings-panel-header">
             <div class="eyebrow eyebrow-dark">PROFILE</div>
             <h2 id="profile-settings-title">Profile information</h2>
-            <p class="settings-intro">Update the display name and email address associated with your Singalong account.</p>
+            <p class="settings-intro">Update the display name and email address associated with your Awitify account.</p>
         </div>
 
         <form method="post" action="{{ route('account.update') }}" class="stack-form">

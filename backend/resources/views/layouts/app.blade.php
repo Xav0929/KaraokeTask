@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Singalong') · Singalong</title>
+    <title>@yield('title', 'Awitify') · Awitify</title>
+    <link rel="icon" href="{{ asset('images/favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
@@ -12,9 +15,9 @@
     @unless(request()->routeIs('login', 'register'))
         <aside class="sidebar" id="app-sidebar" aria-label="Sidebar navigation">
             <div class="sidebar-header">
-                <a class="brand" href="{{ route('home') }}" aria-label="Singalong home">
-                    <span class="brand-mark">♫</span>
-                    <span>singalong<span class="brand-period">.</span></span>
+                <a class="brand" href="{{ route('home') }}" aria-label="Awitify home">
+                    <img class="brand-logo" src="{{ asset('images/awitify-icon.png') }}" alt="" width="36" height="36">
+                    <span class="brand-name">awit<span>ify</span></span>
                 </a>
                 <button class="drawer-close" type="button" aria-label="Close navigation menu" data-drawer-close>✕</button>
             </div>
@@ -24,10 +27,9 @@
                 <a class="nav-item {{ request('view') === 'popular' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'popular']) }}"><span class="nav-symbol" aria-hidden="true">↗</span><span>Popular</span></a>
                 <a class="nav-item {{ request('view') === 'recently-added' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recently-added']) }}"><span class="nav-symbol" aria-hidden="true">✦</span><span>Recently added</span></a>
                 @auth
-                    <a class="nav-item {{ request('view') === 'playlist' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'playlist', 'playlist' => isset($playlists) ? request('playlist', $playlists->first()?->id) : null]) }}"><span class="nav-symbol" aria-hidden="true">♫</span><span>Playlists</span></a>
+
                     <a class="nav-item {{ request('view') === 'favorites' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'favorites']) }}"><span class="nav-symbol" aria-hidden="true">♡</span><span>Favorites</span></a>
                     <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>
-                    <a class="nav-item {{ request()->routeIs('queue') ? 'nav-active' : '' }}" href="{{ route('queue') }}"><span class="nav-symbol" aria-hidden="true">≡</span><span>Queue</span></a>
                     <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
                     @if(auth()->user()->role === 'admin')
                         <a class="nav-item {{ request()->routeIs('admin.*') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">◇</span><span>Admin</span></a>
@@ -79,9 +81,9 @@
             <header class="topbar">
                 <div class="topbar-start">
                     <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar" data-drawer-open>☰</button>
-                    <a class="mobile-brand" href="{{ route('home') }}" aria-label="Singalong home">
-                        <span class="brand-mark">♫</span>
-                        <span>singalong<span class="brand-period">.</span></span>
+                    <a class="mobile-brand" href="{{ route('home') }}" aria-label="Awitify home">
+                        <img class="brand-logo" src="{{ asset('images/awitify-icon.png') }}" alt="" width="30" height="30">
+                        <span class="brand-name">awit<span>ify</span></span>
                     </a>
                     <div class="breadcrumbs"><a href="{{ route('home') }}">Library</a><span aria-hidden="true">/</span><strong>@yield('title', 'Song library')</strong></div>
                 </div>
@@ -126,7 +128,7 @@
         </main>
         @unless(request()->routeIs('login', 'register'))
             <footer class="site-footer">
-                <span>Singalong</span>
+                <span>Awitify</span>
                 <span>Licensed and verified karaoke library</span>
             </footer>
         @endunless

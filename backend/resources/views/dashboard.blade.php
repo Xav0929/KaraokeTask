@@ -10,6 +10,9 @@
         default => 'Song library',
     };
     $hasFilters = $search !== '' || (bool) $selectedCategory;
+    $myLobby = auth()->check()
+        ? \App\Models\Lobby::whereHas('members', fn ($q) => $q->where('users.id', auth()->id()))->first()
+        : null;
     $featuredSong = ($view === 'discover' && ! $hasFilters && $songs->currentPage() === 1) ? $songs->first() : null;
     $activeCategoryName = $selectedCategory
         ? $categories->firstWhere('slug', $selectedCategory)?->name
@@ -23,6 +26,44 @@
     <div class="library-header-main">
         <h1>{{ $pageTitle }}</h1>
         <span class="result-count">{{ number_format($songs->total()) }} {{ Str::plural('song', $songs->total()) }}</span>
+        @if($view === 'playlist' && $playlist)
+            <details class="playlist-actions">
+                <summary class="icon-button" aria-label="Playlist options" title="Playlist options">☰</summary>
+                <div class="playlist-actions-list">
+                    <button type="button" onclick="this.closest('details').removeAttribute('open'); document.getElementById('playlist-edit-modal').showModal()">Edit name, details &amp; cover</button>
+                    <form method="post" action="{{ route('playlists.destroy', $playlist) }}" onsubmit="return confirm('Delete the playlist &quot;{{ addslashes($playlist->name) }}&quot;? The songs themselves stay in the library.')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="danger" type="submit">Delete playlist</button>
+                    </form>
+                </div>
+            </details>
+
+            <dialog class="queue-modal" id="playlist-edit-modal" onclick="if(event.target===this)this.close()">
+                <div class="queue-modal-body">
+                    <div class="queue-modal-head">
+                        <h2>Edit playlist</h2>
+                        <button type="button" class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">✕</button>
+                    </div>
+                    <form class="playlist-edit-form" method="post" action="{{ route('playlists.details', $playlist) }}" enctype="multipart/form-data" data-no-reopen>
+                        @csrf
+                        <label>Name
+                            <input name="name" value="{{ old('name', $playlist->name) }}" maxlength="80" required>
+                        </label>
+                        <label>Details
+                            <textarea name="description" rows="3" maxlength="300" placeholder="What is this playlist for?">{{ old('description', $playlist->description) }}</textarea>
+                        </label>
+                        <label>Cover art (JPG, PNG or WEBP, max 2 MB)
+                            <input type="file" name="cover" accept="image/jpeg,image/png,image/webp">
+                        </label>
+                        @if($playlist->cover_path)
+                            <label class="check"><input type="checkbox" name="remove_cover" value="1"> Remove current cover</label>
+                        @endif
+                        <button class="button" type="submit">Save changes</button>
+                    </form>
+                </div>
+            </dialog>
+        @endif
     </div>
     @if($hasFilters)
         <div class="active-filters">
@@ -36,6 +77,23 @@
         </div>
     @endif
 </header>
+
+
+
+@if($view === 'playlist' && $playlist)
+    <section class="playlist-hero">
+        <div class="playlist-cover">
+            @if($playlist->cover_path)
+                <img src="{{ asset('storage/'.$playlist->cover_path) }}" alt="Cover art for {{ $playlist->name }}">
+            @else
+                <span aria-hidden="true">♫</span>
+            @endif
+        </div>
+        <div>
+            @if($playlist->description)<p>{{ $playlist->description }}</p>@endif
+        </div>
+    </section>
+@endif
 
 <nav class="category-row" aria-label="Filter by category">
     <a class="category-chip {{ ! $selectedCategory ? 'category-selected' : '' }}" href="{{ route('home', array_filter(['view' => $view, 'playlist' => $playlist?->id, 'q' => $search])) }}">All</a>
@@ -117,12 +175,25 @@
                                 @csrf
                                 <button class="icon-button add-button" type="submit" aria-label="Add {{ $song->title }} to queue" title="Add to queue">+</button>
                             </form>
-                            @if($playlist)
-                                <form method="post" action="{{ route('playlists.songs.add', [$playlist, $song]) }}">
+                            @if($myLobby)
+                                <form method="post" action="{{ route('lobbies.songs.add', [$myLobby, $song]) }}">
                                     @csrf
-                                    <button class="icon-button playlist-add-button" type="submit" aria-label="Add {{ $song->title }} to {{ $playlist->name }}" title="Add to playlist">≡</button>
+                                    <button class="icon-button" type="submit" aria-label="Add {{ $song->title }} to the room queue" title="Add to room queue">⌂</button>
                                 </form>
                             @endif
+                            <details class="playlist-menu">
+                                <summary class="icon-button playlist-add-button" aria-label="Add {{ $song->title }} to a playlist" title="Add to playlist">≡</summary>
+                                <div class="playlist-menu-list">
+                                    @forelse($playlists as $target)
+                                        <form method="post" action="{{ route('playlists.songs.add', [$target, $song]) }}">
+                                            @csrf
+                                            <button type="submit">{{ $target->name }}</button>
+                                        </form>
+                                    @empty
+                                        <span class="playlist-menu-empty">Create a playlist first (+ in the sidebar).</span>
+                                    @endforelse
+                                </div>
+                            </details>
                         @endauth
                     </div>
                 </article>
@@ -164,7 +235,7 @@
             <section class="queue-card">
                 <div class="queue-heading">
                     <h2>Up next <span>{{ $queue->count() }}</span></h2>
-                    <a class="queue-manage-link" href="{{ route('queue') }}">Manage</a>
+                    <button type="button" class="queue-manage-link" onclick="document.getElementById('queue-modal').showModal()">Manage</button>
                 </div>
                 @forelse($queue->take(6) as $item)
                     <div class="queue-item">
@@ -183,7 +254,43 @@
                     <p class="queue-empty">Your queue is empty. Use + next to any song to add it.</p>
                 @endforelse
             </section>
+            @include('lobbies.card')
         </aside>
+
+        <dialog class="queue-modal" id="queue-modal" onclick="if(event.target===this)this.close()">
+            <div class="queue-modal-body">
+                <div class="queue-modal-head">
+                    <h2>Manage queue <span>{{ $queue->count() }}</span></h2>
+                    <button type="button" class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">✕</button>
+                </div>
+
+                <h3>Up next</h3>
+                @forelse($queue as $item)
+                    <div class="queue-item">
+                        <span class="queue-number">{{ str_pad((string) $item->position, 2, '0', STR_PAD_LEFT) }}</span>
+                        <div class="queue-item-copy"><strong>{{ $item->song->title }}</strong><span>{{ $item->song->artist }}</span></div>
+                        <form method="post" action="{{ route('queue.remove', $item) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button class="icon-button queue-remove" type="submit" aria-label="Remove {{ $item->song->title }}" title="Remove">×</button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="queue-empty">Your queue is empty.</p>
+                @endforelse
+
+                <h3>Add songs</h3>
+                @foreach($songs->getCollection()->take(10) as $song)
+                    <div class="queue-item">
+                        <div class="queue-item-copy"><strong>{{ $song->title }}</strong><span>{{ $song->artist }}</span></div>
+                        <form method="post" action="{{ route('songs.queue', $song) }}">
+                            @csrf
+                            <button class="icon-button add-button" type="submit" aria-label="Add {{ $song->title }}" title="Add to queue">+</button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </dialog>
     @endauth
 </div>
 @endsection

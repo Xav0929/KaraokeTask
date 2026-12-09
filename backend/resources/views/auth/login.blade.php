@@ -8,9 +8,8 @@
     <section class="auth-panel" aria-labelledby="auth-title">
         <div class="auth-panel-top">
             <div class="auth-panel-brand">
-                <a href="{{ route('home') }}" class="auth-mobile-brand" aria-label="Singalong home">
-                    <span class="brand-mark">♫</span>
-                    <span>singalong<span class="brand-period">.</span></span>
+                <a href="{{ route('home') }}" class="auth-mobile-brand" aria-label="Awitify home">
+                    <img src="{{ asset('images/awitify-logo.png') }}" alt="Awitify" height="44">
                 </a>
             </div>
             <nav class="auth-switcher" aria-label="Account access">
@@ -59,8 +58,8 @@
             </form>
         </div>
         <footer class="auth-footer">
-            <span>New to Singalong? <a href="{{ route('register') }}">Create an account</a></span>
-            <span>© 2026 Singalong</span>
+            <span>New to Awitify? <a href="{{ route('register') }}">Create an account</a></span>
+            <span>© 2026 Awitify</span>
         </footer>
     </section>
 </div>

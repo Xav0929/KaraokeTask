@@ -34,7 +34,7 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
     Route::post('/favorites/{song}', [FavoriteController::class, 'store']);
     Route::delete('/favorites/{song}', [FavoriteController::class, 'destroy']);
 
-    Route::apiResource('playlists', PlaylistController::class)->except(['create']);
+    Route::apiResource('playlists', PlaylistController::class)->except(['create'])->names('api.playlists');
     Route::post('/playlists/{playlist}/songs', [PlaylistController::class, 'addSong']);
     Route::delete('/playlists/{playlist}/songs/{song}', [PlaylistController::class, 'removeSong']);
 
@@ -49,7 +49,7 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
     Route::get('/recommendations', [ActivityController::class, 'recommendations']);
 
     Route::prefix('admin')->middleware(EnsureUserIsAdmin::class)->group(function () {
-        Route::apiResource('songs', AdminSongController::class)->except(['show', 'create']);
+        Route::apiResource('songs', AdminSongController::class)->except(['show', 'create'])->names('api.admin.songs');
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::patch('/users/{user}/status', [AdminUserController::class, 'updateStatus']);
         Route::post('/categories', [CategoryController::class, 'store']);
