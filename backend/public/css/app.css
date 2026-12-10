@@ -2137,3 +2137,26 @@ body.gp-open .main-panel, body.gp-open .sidebar { padding-bottom: 84px; }
 .mobile-brand { display: flex; align-items: center; gap: 8px; }
 .mobile-brand .brand-logo { width: 30px; height: 30px; }
 .auth-mobile-brand img { display: block; height: 44px; width: auto; }
+.gp-credit { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); max-width: 90vw; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .75); font-size: .8rem; text-align: center; text-decoration: none; }
+.gp-credit:hover { color: #ff7aa8; }
+
+
+.queue-item .np-bars { display: none; align-items: flex-end; gap: 2px; height: 22px; margin-left: auto; padding-left: 8px; flex: none; }
+.queue-item.is-now .np-bars { display: flex; }
+.np-bars i { width: 2px; height: 8px; border-radius: 1px; background: #ff7aa8; }
+.queue-item.is-now.is-playing .np-bars i { animation: np-bar 1s ease-in-out infinite; animation-delay: calc(var(--i) * -.13s); }
+.queue-item.is-now.is-playing .np-bars i:nth-child(3n) { animation-duration: .8s; }
+.queue-item.is-now.is-playing .np-bars i:nth-child(3n + 1) { animation-duration: 1.25s; }
+@keyframes np-bar { 0%, 100% { height: 4px; } 50% { height: 22px; } }
+.queue-item.is-now .queue-item-copy strong, .queue-item.is-now .queue-number { color: #ff7aa8; }
+
+.lobby-manage { margin-left: auto; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: none; color: #d9c2ff; font: inherit; font-size: .78rem; cursor: pointer; }
+.lobby-manage:hover { background: rgba(155, 93, 229, .25); }
+.member-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.member-row .lobby-avatar { margin-right: 0; border-color: transparent; }
+.member-row strong { flex: 1; }
+.member-row form { margin: 0; }
+.host-badge { padding: 2px 10px; border-radius: 999px; background: rgba(155, 93, 229, .3); color: #d9c2ff; font-size: .7rem; }
+.lobby-kicked-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 122, 122, .12); border: 1px solid rgba(255, 122, 122, .3); color: #ff9a9a; font-size: .82rem; }
+.notice { transition: opacity .4s ease, transform .4s ease; }
+.notice-hide { opacity: 0; transform: translateY(-6px); }

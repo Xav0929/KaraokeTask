@@ -8,12 +8,13 @@
         play: $('gp-play'), nextBtn: $('gp-next-btn'), seek: $('gp-seek'),
         time: $('gp-time'), dur: $('gp-dur'), vol: $('gp-vol'), full: $('gp-full'),
         expand: $('gp-expand'), close: $('gp-close'), info: $('gp-info'),
-        minimize: $('gp-minimize'), prev: $('gp-prev'), cur: $('gp-current'), next: $('gp-next'),
+        credit: $('gp-credit'), minimize: $('gp-minimize'), prev: $('gp-prev'), cur: $('gp-current'), next: $('gp-next'),
     };
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     const songsBase = gp.dataset.songsUrl;
     const nextUrl = gp.dataset.nextUrl;
-    const state = { song: null, cues: [], active: -2, yt: null, ytReady: null, seeking: false, advancing: false, recorded: false };
+    const lobbiesBase = songsBase.replace(/\/songs\/?$/, '/lobbies');
+    const state = { durationSent: false, lobbyId: null, song: null, cues: [], active: -2, yt: null, ytReady: null, seeking: false, advancing: false, recorded: false };
 
     const kind = () => state.song?.provider === 'youtube' ? 'yt'
         : state.song?.provider === 'licensed_url' ? 'audio' : 'none';
@@ -60,7 +61,7 @@
                         onReady: () => { state.yt.setVolume(Number(el.vol.value)); resolve(); },
                         onStateChange: (e) => {
                             if (e.data === 1) record();
-                            if (e.data === 0) advance();
+                            if (e.data === 0) advance(true);
                         },
                     },
                 });
@@ -89,6 +90,17 @@
         }).catch(() => { state.recorded = false; });
     }
 
+    // Host only: tell the room which song is playing (null clears it).
+    function announce(songId, paused = false) {
+        const room = document.querySelector('#lobby-live[data-lobby-host="1"]');
+        if (!room || !csrf) return;
+        fetch(`${lobbiesBase}/${room.dataset.lobbyId}/now-playing`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ song_id: songId, paused }),
+        }).catch(() => {});
+    }
+
     async function load(id, { autoplay = true, expand = true } = {}) {
         const res = await fetch(`${songsBase}/${id}/data`, { headers: { 'Accept': 'application/json' } });
         if (!res.ok) return;
@@ -96,13 +108,20 @@
 
         stopAll();
         state.song = s;
+        state.durationSent = false;
         state.cues = s.cues || [];
         state.active = -2;
         state.advancing = false;
         state.recorded = false;
+        state.started = false;
+        state.lastPlaying = null;
+        if (autoplay) announce(s.id);
 
         el.title.textContent = s.title;
         el.artist.textContent = s.artist;
+        el.credit.textContent = s.credit ? '♪ ' + s.credit : '';
+        el.credit.href = s.credit_url || '#';
+        el.credit.hidden = !s.credit;
         gp.dataset.kind = kind();
         gp.classList.remove('gp--hidden');
         document.body.classList.add('gp-open');
@@ -122,21 +141,24 @@
         if (kind() === 'none') el.cur.textContent = 'No playback source for this song yet.';
     }
 
-    async function advance() {
+    async function advance(ended = false) {
         if (state.advancing || !state.song) return;
+        state.started = false; // the song is over, don't report it as paused
         state.advancing = true;
         try {
-            const r = await fetch(nextUrl, {
+            const r = await fetch(state.lobbyId ? `${lobbiesBase}/${state.lobbyId}/next` : nextUrl, {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
                 body: JSON.stringify({ song_id: state.song.id }),
             });
+            if (!r.ok) { state.lobbyId = null; state.advancing = false; return; }
             const d = await r.json();
             navigate(location.href, { push: false }); // refresh the "Up next" panel
             if (d.next_id) {
                 await load(d.next_id, { autoplay: true, expand: gp.classList.contains('gp--full') });
             } else {
                 state.advancing = false;
+                if (ended) { setMode('mini'); announce(null); } // song finished and nothing is queued
             }
         } catch (e) {
             state.advancing = false;
@@ -145,9 +167,9 @@
 
     /* ---------- controls ---------- */
     el.audio.addEventListener('play', record);
-    el.audio.addEventListener('ended', advance);
+    el.audio.addEventListener('ended', () => advance(true));
     el.play.addEventListener('click', () => (api.playing() ? api.pause() : api.play()));
-    el.nextBtn.addEventListener('click', advance);
+    el.nextBtn.addEventListener('click', () => advance(false));
     el.seek.addEventListener('pointerdown', () => { state.seeking = true; });
     el.seek.addEventListener('pointerup', () => { state.seeking = false; });
     el.seek.addEventListener('input', () => api.seek((el.seek.value / 1000) * api.duration()));
@@ -160,6 +182,7 @@
         else gp.requestFullscreen?.();
     });
     el.close.addEventListener('click', () => {
+        announce(null);
         stopAll();
         state.song = null;
         gp.classList.add('gp--hidden');
@@ -170,7 +193,68 @@
     });
     api.volume(Number(el.vol.value));
 
+    // Saves a song's real length the first time it's known, and fills the Length column.
+    function saveDuration(seconds) {
+        if (!csrf || !state.song) return;
+        const id = state.song.id;
+        fetch(`${songsBase}/${id}/duration`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seconds }),
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (!d) return;
+                const text = String(Math.floor(d.seconds / 60)).padStart(2, '0') + ':' + String(d.seconds % 60).padStart(2, '0');
+                document.querySelectorAll(`.song-row a[href$="/songs/${id}"]`).forEach((a) => {
+                    const len = a.closest('.song-row')?.querySelector('.song-length');
+                    if (len) len.textContent = text;
+                });
+            })
+            .catch(() => {});
+    }
+
+    function trackDuration() {
+        if (!state.song || state.song.duration || state.durationSent) return;
+        const d = Math.round(api.duration());
+        if (d > 0) {
+            state.durationSent = true;
+            state.song.duration = d;
+            saveDuration(d);
+        }
+    }
+
+    function markNowPlaying() {
+        const room = document.getElementById('lobby-live');
+        const isMember = !!room && room.dataset.lobbyHost === '0';
+        const id = state.song ? String(state.song.id) : null;
+        const playing = id !== null && api.playing();
+        document.querySelectorAll('[data-song-id]').forEach((row) => {
+            let now;
+            let active;
+            if (isMember && row.closest('#lobby-live')) {
+                now = row.dataset.remoteNow === '1'; // follows the host's song
+                active = now && row.dataset.remotePaused !== '1';
+            } else {
+                now = id !== null && row.dataset.songId === id; // your own player
+                active = now && playing;
+            }
+            row.classList.toggle('is-now', now);
+            row.classList.toggle('is-playing', active);
+        });
+    }
+
     setInterval(() => {
+        markNowPlaying();
+        trackDuration();
+        if (state.song) {
+            const p = api.playing();
+            if (p && !state.started) { state.started = true; state.lastPlaying = true; }
+            else if (state.started && p !== state.lastPlaying) {
+                state.lastPlaying = p;
+                announce(state.song.id, !p); // only does anything for the host
+            }
+        }
         if (!state.song) return;
         const cur = api.current();
         const dur = api.duration();
@@ -186,6 +270,29 @@
         const a = document.querySelector(selector);
         const b = doc.querySelector(selector);
         if (a && b) a.replaceWith(document.importNode(b, true));
+    }
+
+    // Opens any dialog marked data-autoshow, then tells the server it was seen.
+    function showAutoDialogs() {
+        document.querySelectorAll('dialog[data-autoshow]').forEach((d) => {
+            if (d.open) return;
+            d.showModal();
+            const url = d.dataset.dismissUrl;
+            if (url && csrf) {
+                fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } }).catch(() => {});
+            }
+        });
+    }
+
+    // Green status notices fade out by themselves. Error notices stay.
+    function hideNotices() {
+        document.querySelectorAll('.notice:not(.notice-error):not([data-timer])').forEach((n) => {
+            n.dataset.timer = '1';
+            setTimeout(() => {
+                n.classList.add('notice-hide');
+                setTimeout(() => n.remove(), 400);
+            }, 4000);
+        });
     }
 
     async function navigate(url, { push = true, init } = {}) {
@@ -227,6 +334,8 @@
         if (push) history.pushState({}, '', res.url);
         document.scrollingElement && (document.scrollingElement.scrollTop = 0);
         document.querySelector('.main-panel')?.scrollTo?.(0, 0);
+        hideNotices();
+        showAutoDialogs();
     }
 
     document.addEventListener('click', (e) => {
@@ -237,7 +346,12 @@
         if (url.origin !== location.origin) return;
 
         const m = url.pathname.match(/^\/songs\/(\d+)\/?$/);
-        if (m) { e.preventDefault(); load(m[1]); return; }
+        if (m) {
+            e.preventDefault();
+            state.lobbyId = a.closest('[data-lobby-id]')?.dataset.lobbyId || null;
+            load(m[1]);
+            return;
+        }
 
         if (/^\/logout\/?$/.test(url.pathname)) return;
         if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
@@ -282,6 +396,10 @@
             else navigate(location.href, { push: false }); // room was closed or you left it
         } catch (e) { /* ignore, try again next tick */ }
     }, 5000);
+
+    showAutoDialogs();
+
+    hideNotices();
 
     // Opened /songs/{id} directly (or refreshed): load it into the player.
     const auto = document.querySelector('[data-gp-autoload]');

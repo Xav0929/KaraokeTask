@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Lobby extends Model
 {
-    protected $fillable = ['host_id', 'name', 'code'];
+    protected $fillable = ['host_id', 'name', 'code', 'now_playing_song_id', 'now_playing_at', 'now_playing_paused'];
+
+    protected $casts = ['now_playing_at' => 'datetime'];
 
     public function host(): BelongsTo
     {

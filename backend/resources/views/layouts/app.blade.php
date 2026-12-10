@@ -138,6 +138,7 @@
     <div class="gp gp--hidden" id="gp" data-kind="none" data-songs-url="{{ url('/songs') }}" data-next-url="{{ route('queue.next') }}" aria-label="Music player">
         <div class="gp-stage" id="gp-stage">
             <button type="button" class="gp-minimize" id="gp-minimize" aria-label="Minimize player">⌄</button>
+            <a class="gp-credit" id="gp-credit" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
             <div class="gp-lyrics" aria-live="polite">
                 <p class="gp-line gp-prev" id="gp-prev"></p>
                 <p class="gp-line gp-current" id="gp-current">♪</p>

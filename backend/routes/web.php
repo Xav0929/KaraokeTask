@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\LibraryController;
 use App\Http\Controllers\Web\PlaylistController;
 use App\Http\Controllers\Web\LobbyController;
 use App\Http\Controllers\Web\PlaylistDetailsController;
+use App\Http\Controllers\Web\SongDurationController;
 use App\Http\Controllers\Web\SongPayloadController;
 use App\Http\Controllers\Web\QueueAdvanceController;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -34,6 +35,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::post('/songs/{song}/queue', [LibraryController::class, 'addToQueue'])->name('songs.queue');
     Route::get('/queue', [HomeController::class, 'queue'])->name('queue');
     Route::get('/songs/{song}/data', SongPayloadController::class)->name('songs.data');
+    Route::post('/songs/{song}/duration', SongDurationController::class)->name('songs.duration');
     Route::delete('/queue/{item}', [LibraryController::class, 'removeFromQueue'])->name('queue.remove');
     Route::post('/queue/next', QueueAdvanceController::class)->name('queue.next');
 
@@ -45,6 +47,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::post('/lobbies/join', [LobbyController::class, 'join'])->name('lobbies.join');
     Route::delete('/lobbies/{lobby}', [LobbyController::class, 'destroy'])->name('lobbies.destroy');
     Route::delete('/lobbies/{lobby}/leave', [LobbyController::class, 'leave'])->name('lobbies.leave');
+    Route::delete('/lobbies/{lobby}/members/{user}', [LobbyController::class, 'kick'])->name('lobbies.kick');
+    Route::post('/lobbies/kicked/dismiss', [LobbyController::class, 'dismissKick'])->name('lobbies.kicked.dismiss');
+    Route::post('/lobbies/{lobby}/next', [LobbyController::class, 'next'])->name('lobbies.next');
+    Route::post('/lobbies/{lobby}/now-playing', [LobbyController::class, 'nowPlaying'])->name('lobbies.nowplaying');
     Route::post('/lobbies/{lobby}/songs/{song}', [LobbyController::class, 'addSong'])->name('lobbies.songs.add');
     Route::delete('/lobbies/{lobby}/queue/{item}', [LobbyController::class, 'removeItem'])->name('lobbies.queue.remove');
     Route::delete('/playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');

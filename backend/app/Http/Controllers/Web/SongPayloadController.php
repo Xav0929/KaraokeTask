@@ -19,8 +19,11 @@ class SongPayloadController extends Controller
             'id' => $song->id,
             'title' => $song->title,
             'artist' => $song->artist,
+            'duration' => $song->duration_seconds,
             'provider' => $song->media_provider,
             'reference' => $song->media_reference,
+            'credit' => $song->license_name,
+            'credit_url' => $song->license_url,
             'cues' => $song->lyricCues->sortBy('position')
                 ->map(fn ($cue) => ['t' => $cue->time_ms, 'text' => $cue->text])
                 ->values(),

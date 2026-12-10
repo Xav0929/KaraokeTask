@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Lobby;
 use App\Models\LobbyQueueItem;
 use App\Models\Song;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class LobbyController extends Controller
@@ -50,6 +53,7 @@ class LobbyController extends Controller
 
         DB::table('lobby_members')->where('user_id', $user->id)->where('lobby_id', '!=', $lobby->id)->delete();
         $lobby->members()->syncWithoutDetaching([$user->id]);
+        Cache::forget('lobby_kicked.'.$user->id);
 
         return back()->with('status', 'Joined '.$lobby->name.'.');
     }
@@ -109,6 +113,75 @@ class LobbyController extends Controller
         });
 
         return back()->with('status', 'Song removed.');
+    }
+
+    public function nowPlaying(Request $request, Lobby $lobby): JsonResponse
+    {
+        abort_unless($lobby->host_id === $request->user()->id, 403);
+        $data = $request->validate([
+            'song_id' => ['nullable', 'integer', 'exists:songs,id'],
+            'paused' => ['nullable', 'boolean'],
+        ]);
+
+        $lobby->update([
+            'now_playing_song_id' => $data['song_id'] ?? null,
+            'now_playing_at' => isset($data['song_id']) ? now() : null,
+            'now_playing_paused' => isset($data['song_id']) && $request->boolean('paused'),
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function next(Request $request, Lobby $lobby): JsonResponse
+    {
+        abort_unless($lobby->hasMember($request->user()), 403);
+        $data = $request->validate(['song_id' => ['required', 'integer']]);
+
+        $isHost = $lobby->host_id === $request->user()->id;
+
+        $nextId = DB::transaction(function () use ($lobby, $data, $isHost) {
+            $items = $lobby->queueItems()->get(['id', 'song_id', 'position']);
+            $current = $items->firstWhere('song_id', (int) $data['song_id']);
+
+            // Already removed by the host's player: continue from the top of the queue.
+            if (! $current) {
+                return $items->first()?->song_id;
+            }
+
+            $next = $items->first(fn ($item) => $item->position > $current->position);
+
+            // The host's player removes the finished song and closes the gap.
+            if ($isHost) {
+                $current->delete();
+                $lobby->queueItems()->get()->each(function ($row, $i) {
+                    if ((int) $row->position !== $i + 1) {
+                        $row->update(['position' => $i + 1]);
+                    }
+                });
+            }
+
+            return $next?->song_id;
+        });
+
+        return response()->json(['next_id' => $nextId]);
+    }
+
+    public function kick(Request $request, Lobby $lobby, User $user): RedirectResponse
+    {
+        abort_unless($lobby->host_id === $request->user()->id, 403);
+        abort_if($user->id === $lobby->host_id, 422, 'The host cannot be kicked.');
+
+        $lobby->members()->detach($user->id);
+        Cache::put('lobby_kicked.'.$user->id, $lobby->name, now()->addMinutes(10));
+
+        return back()->with('status', $user->name.' was removed from the room.');
+    }
+
+    public function dismissKick(Request $request): JsonResponse
+    {
+        Cache::forget('lobby_kicked.'.$request->user()->id);
+
+        return response()->json(['ok' => true]);
     }
 
     private function newCode(): string

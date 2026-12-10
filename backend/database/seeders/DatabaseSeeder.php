@@ -42,6 +42,19 @@ class DatabaseSeeder extends Seeder
             'Bahay Kubo' => [5000, 9000, 13000, 17000, 21000, 25000, 29000, 33000],
         ];
 
+        // Uploader of each karaoke video, shown as a credit in the player.
+        $credits = [
+            'Bahay Kubo' => 'Harana Karaoke',
+        ];
+
+        // Length in seconds, shown in the Length column.
+        $durations = [
+            'Bahay Kubo' => 136,
+            'Amazing Grace' => 200,
+            'Auld Lang Syne' => 150,
+            'Jingle Bells' => 130,
+        ];
+
         $songs = [
             ['Bahay Kubo', 'Traditional', 'OPM', 'Tagalog', [
                 'Bahay kubo, kahit munti',
@@ -89,9 +102,12 @@ class DatabaseSeeder extends Seeder
                 [
                     'category_id' => Category::where('slug', Str::slug($category))->value('id'),
                     'language' => $language,
+                    'duration_seconds' => $durations[$title] ?? null,
                     'media_provider' => $videoId !== '' ? 'youtube' : null,
                     'media_reference' => $videoId !== '' ? $videoId : null,
-                    'license_name' => 'Public domain song (traditional/pre-1930); video via YouTube embed',
+                    'license_name' => isset($credits[$title])
+                        ? 'Public domain song. Karaoke track by '.$credits[$title].' on YouTube.'
+                        : 'Public domain song (traditional/pre-1930)',
                     'license_url' => $videoId !== '' ? 'https://www.youtube.com/watch?v='.$videoId : null,
                     'rights_verified_at' => now(),
                     'is_published' => true,
@@ -125,7 +141,8 @@ class DatabaseSeeder extends Seeder
                 'language' => 'English',
                 'media_provider' => 'youtube',
                 'media_reference' => 'X-bdC2mfx1I',
-                'license_name' => 'YouTube embed (official player); lyrics not stored',
+                'duration_seconds' => 207,
+                'license_name' => 'Karaoke track by Karaoke All-Stars on YouTube. Lyrics not stored.',
                 'license_url' => 'https://www.youtube.com/watch?v=X-bdC2mfx1I',
                 'rights_verified_at' => now(),
                 'is_published' => true,
