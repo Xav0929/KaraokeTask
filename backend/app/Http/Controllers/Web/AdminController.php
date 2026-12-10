@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Song;
 use App\Models\User;
+use App\Services\YoutubeInfo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,6 +122,23 @@ class AdminController extends Controller
             ! str_starts_with($data['media_reference'] ?? '', 'https://')) {
             throw ValidationException::withMessages(['media_reference' => 'Licensed media must use a secure HTTPS URL.']);
         }
+        // YouTube songs: fill the credit and link automatically, and refuse videos that can't be embedded.
+        if (($data['media_provider'] ?? null) === 'youtube') {
+            $info = YoutubeInfo::lookup($data['media_reference']);
+
+            if ($info['status'] === 'blocked') {
+                throw ValidationException::withMessages(['media_reference' => 'YouTube says this video is private, removed, or not allowed to be embedded. Please pick another video.']);
+            }
+            if (empty($data['license_name'])) {
+                $data['license_name'] = $info['status'] === 'ok'
+                    ? Str::limit(YoutubeInfo::credit($info['channel']), 160, '')
+                    : 'Karaoke track on YouTube (official embed). Lyrics not stored.';
+            }
+            if (empty($data['license_url'])) {
+                $data['license_url'] = YoutubeInfo::link($data['media_reference']);
+            }
+        }
+
         if (($data['is_published'] ?? false) &&
             (! $data['rights_verified'] || empty($data['license_name']))) {
             throw ValidationException::withMessages(['rights_verified' => 'Verify the rights and provide a license before publishing.']);

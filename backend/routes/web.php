@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AdminDashboardController;
+use App\Http\Controllers\Web\NowPlayingController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\LibraryController;
@@ -30,6 +32,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::put('/account', [AuthController::class, 'updateAccount'])->name('account.update');
 
     Route::post('/songs/{song}/play', [LibraryController::class, 'play'])->name('songs.play');
+    Route::post('/now-playing/ping', NowPlayingController::class)->name('nowplaying.ping');
     Route::post('/songs/{song}/favorites', [LibraryController::class, 'favorite'])->name('songs.favorite');
     Route::delete('/songs/{song}/favorites', [LibraryController::class, 'unfavorite'])->name('songs.unfavorite');
     Route::post('/songs/{song}/queue', [LibraryController::class, 'addToQueue'])->name('songs.queue');
@@ -59,6 +62,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware(EnsureUserIsAdmin::class)->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::post('/songs', [AdminController::class, 'storeSong'])->name('songs.store');
         Route::put('/songs/{song}', [AdminController::class, 'updateSong'])->name('songs.update');
         Route::delete('/songs/{song}', [AdminController::class, 'deleteSong'])->name('songs.destroy');

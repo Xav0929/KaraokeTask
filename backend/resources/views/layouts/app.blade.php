@@ -13,6 +13,7 @@
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
 <div class="app-shell">
     @unless(request()->routeIs('login', 'register'))
+        @php $isAdminUser = auth()->check() && auth()->user()->role === 'admin'; @endphp
         <aside class="sidebar" id="app-sidebar" aria-label="Sidebar navigation">
             <div class="sidebar-header">
                 <a class="brand" href="{{ route('home') }}" aria-label="Awitify home">
@@ -23,21 +24,25 @@
             </div>
             <div class="sidebar-label">Library</div>
             <nav class="primary-nav" aria-label="Main navigation">
+                @if($isAdminUser)
+                    <a class="nav-item {{ request()->routeIs('admin.dashboard') ? 'nav-active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="nav-symbol" aria-hidden="true">◇</span><span>Admin dashboard</span></a>
+                @endif
                 <a class="nav-item {{ request()->routeIs('home') && request('view', 'discover') === 'discover' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'discover']) }}"><span class="nav-symbol" aria-hidden="true">⌕</span><span>Discover</span></a>
-                <a class="nav-item {{ request('view') === 'popular' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'popular']) }}"><span class="nav-symbol" aria-hidden="true">↗</span><span>Popular</span></a>
-                <a class="nav-item {{ request('view') === 'recently-added' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recently-added']) }}"><span class="nav-symbol" aria-hidden="true">✦</span><span>Recently added</span></a>
+                @unless($isAdminUser)<a class="nav-item {{ request('view') === 'popular' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'popular']) }}"><span class="nav-symbol" aria-hidden="true">↗</span><span>Popular</span></a>
+                <a class="nav-item {{ request('view') === 'recently-added' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recently-added']) }}"><span class="nav-symbol" aria-hidden="true">✦</span><span>Recently added</span></a>@endunless
                 @auth
 
-                    <a class="nav-item {{ request('view') === 'favorites' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'favorites']) }}"><span class="nav-symbol" aria-hidden="true">♡</span><span>Favorites</span></a>
-                    <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>
-                    <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
-                    @if(auth()->user()->role === 'admin')
-                        <a class="nav-item {{ request()->routeIs('admin.*') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">◇</span><span>Admin</span></a>
+                    @unless($isAdminUser)<a class="nav-item {{ request('view') === 'favorites' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'favorites']) }}"><span class="nav-symbol" aria-hidden="true">♡</span><span>Favorites</span></a>
+                    <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>@endunless
+                    @if($isAdminUser)
+                        <a class="nav-item {{ request()->routeIs('admin.index') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">⚙</span><span>Library control</span></a>
                     @endif
+                    <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
+
                 @endauth
             </nav>
             @auth
-                @isset($playlists)
+                @if(isset($playlists) && ! $isAdminUser)
                     <div class="sidebar-divider"></div>
                     <div class="playlist-heading">
                         <span class="sidebar-label">Playlists</span>
@@ -57,7 +62,7 @@
                     @if($playlists->count() > 5)
                         <a class="playlist-view-all" href="{{ route('home', ['view' => 'playlist']) }}">All playlists →</a>
                     @endif
-                @endisset
+                @endif
             @endauth
             <div class="sidebar-spacer"></div>
             @auth

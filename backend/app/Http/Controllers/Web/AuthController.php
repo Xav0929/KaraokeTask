@@ -61,6 +61,11 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        // Admins land on the admin dashboard, everyone else on the song library.
+        if ($request->user()->role === 'admin') {
+            return redirect()->route('admin.dashboard');
+        }
+
         return redirect()->intended(route('home'));
     }
 

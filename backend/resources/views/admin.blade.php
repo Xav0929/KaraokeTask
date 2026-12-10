@@ -30,9 +30,9 @@
                     <option value="licensed_url" @selected(old('media_provider', $editSong?->media_provider) === 'licensed_url')>Licensed HTTPS media URL</option>
                 </select>
             </label>
-            <label>YouTube video ID or licensed HTTPS URL<input name="media_reference" value="{{ old('media_reference', $editSong?->media_reference) }}" maxlength="2048"></label>
-            <label>License / rights basis<input name="license_name" value="{{ old('license_name', $editSong?->license_name) }}" maxlength="160" placeholder="Original work, public-domain source, license name"></label>
-            <label>License source URL<input name="license_url" type="url" value="{{ old('license_url', $editSong?->license_url) }}" placeholder="https://..."></label>
+            <label>YouTube link, video ID, or licensed HTTPS URL<input name="media_reference" placeholder="Paste the YouTube link or only the video ID" value="{{ old('media_reference', $editSong?->media_reference) }}" maxlength="2048"></label>
+            <label>License / rights basis<input name="license_name" value="{{ old('license_name', $editSong?->license_name) }}" maxlength="160" placeholder="Leave empty for YouTube: filled in automatically"><span class="field-help">For a YouTube video, the channel credit is added for you.</span></label>
+            <label>License source URL<input name="license_url" type="url" value="{{ old('license_url', $editSong?->license_url) }}" placeholder="Leave empty for YouTube: the video link is added"></label>
             <label>Lyrics source URL<input name="lyrics_source_url" type="url" value="{{ old('lyrics_source_url', $editSong?->lyrics_source_url) }}" placeholder="https://..."></label>
             <label>Synchronized lyric cues<textarea name="lyrics" rows="8" placeholder="[00:05.250] First lyric cue&#10;[00:09.000] Next cue">{{ old('lyrics', $editLyrics) }}</textarea><span class="field-help">One cue per line: [mm:ss.mmm] lyric text. Only add lyrics you have rights to use.</span></label>
             <label class="check-line"><input name="rights_verified" type="checkbox" value="1" @checked(old('rights_verified', $editSong?->rights_verified_at ? 1 : 0))> I verified the rights for the track and lyrics</label>

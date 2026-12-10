@@ -224,6 +224,30 @@
         }
     }
 
+    // Tells the server what this person is playing, so the admin dashboard can show it live.
+    function ping(playing) {
+        if (!csrf) return;
+        fetch(`${songsBase.replace(/\/songs\/?$/, '')}/now-playing/ping`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playing, song_id: playing ? state.song?.id : null }),
+        }).catch(() => {});
+    }
+
+    function heartbeat() {
+        const playing = !!state.song && api.playing();
+        if (playing && (state.pingSong !== state.song.id || Date.now() - (state.pingAt || 0) > 10000)) {
+            state.pingSong = state.song.id;
+            state.pingAt = Date.now();
+            state.pinging = true;
+            ping(true);
+        } else if (!playing && state.pinging) {
+            state.pinging = false;
+            state.pingSong = null;
+            ping(false);
+        }
+    }
+
     function markNowPlaying() {
         const room = document.getElementById('lobby-live');
         const isMember = !!room && room.dataset.lobbyHost === '0';
@@ -246,6 +270,7 @@
 
     setInterval(() => {
         markNowPlaying();
+        heartbeat();
         trackDuration();
         if (state.song) {
             const p = api.playing();
@@ -298,7 +323,7 @@
     async function navigate(url, { push = true, init } = {}) {
         let res;
         try {
-            res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf || '' }, ...init });
+            res = await fetch(url, { headers: { 'Accept': 'text/html,application/xhtml+xml', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf || '' }, ...init });
         } catch (e) {
             location.href = url;
             return;
@@ -306,7 +331,7 @@
         const finalUrl = new URL(res.url);
         const isHtml = (res.headers.get('content-type') || '').includes('text/html');
         if (!res.ok || !isHtml || /^\/(login|register)\/?$/.test(finalUrl.pathname)) {
-            location.href = res.url;
+            location.href = init?.method === 'POST' && !/^\/(login|register)\/?$/.test(finalUrl.pathname) ? location.href : res.url;
             return;
         }
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
@@ -400,6 +425,19 @@
     showAutoDialogs();
 
     hideNotices();
+
+    // Admin dashboard: refresh the live panels every 4 seconds.
+    setInterval(async () => {
+        const live = document.getElementById('admin-live');
+        if (!live || document.hidden) return;
+        try {
+            const res = await fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok || new URL(res.url).pathname !== location.pathname) return;
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const fresh = doc.getElementById('admin-live');
+            if (fresh) live.replaceWith(document.importNode(fresh, true));
+        } catch (e) { /* try again next tick */ }
+    }, 4000);
 
     // Opened /songs/{id} directly (or refreshed): load it into the player.
     const auto = document.querySelector('[data-gp-autoload]');
