@@ -104,7 +104,7 @@
 
 @if($featuredSong)
     <section class="featured-song" aria-label="Featured song">
-        <a class="featured-song-art album-violet" href="{{ route('songs.show', $featuredSong) }}" aria-label="Play {{ $featuredSong->title }}">
+        <a class="featured-song-art album-crimson" href="{{ route('songs.show', $featuredSong) }}" aria-label="Play {{ $featuredSong->title }}">
             <span class="album-glyph" aria-hidden="true">♫</span>
             <span class="album-play" aria-hidden="true">▶</span>
         </a>
@@ -145,7 +145,7 @@
         @endif
         <div class="song-list">
             @forelse($songs as $index => $song)
-                @php($cover = ['album-peach', 'album-violet', 'album-amber', 'album-blue', 'album-rose', 'album-green', 'album-coral', 'album-gold'][$index % 8])
+                @php($cover = ['album-peach', 'album-crimson', 'album-amber', 'album-blue', 'album-rose', 'album-green', 'album-coral', 'album-gold'][$index % 8])
                 <article class="song-row">
                     <a class="album-art {{ $cover }}" href="{{ route('songs.show', $song) }}" aria-label="Play {{ $song->title }}">
                         <span class="album-glyph" aria-hidden="true">♫</span>
