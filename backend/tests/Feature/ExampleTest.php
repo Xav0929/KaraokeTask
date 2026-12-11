@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Song;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,26 +14,34 @@ class ExampleTest extends TestCase
 
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $this->get('/')
+            ->assertRedirect(route('login'));
 
-        $response->assertStatus(200);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk();
     }
 
     public function test_auth_pages_render_the_split_stage_design(): void
     {
         $this->get('/login')
             ->assertOk()
-            ->assertSee('Every voice')
+            ->assertSee('class="auth-stage"', false)
+            ->assertSee('Karaoke library & synced lyrics')
             ->assertSee('class="auth-submit"', false);
 
         $this->get('/register')
             ->assertOk()
-            ->assertSee('Every voice')
+            ->assertSee('class="auth-stage"', false)
+            ->assertSee('Karaoke library & synced lyrics')
             ->assertSee('class="auth-submit"', false);
     }
 
     public function test_library_renders_published_songs_in_the_stage_layout(): void
     {
+        $user = User::factory()->create();
         $category = Category::create(['name' => 'Pop', 'slug' => 'pop']);
         Song::create([
             'category_id' => $category->id,
@@ -45,18 +54,22 @@ class ExampleTest extends TestCase
             'is_published' => true,
         ]);
 
-        $this->get('/')
+        $this->actingAs($user)
+            ->get('/')
             ->assertOk()
-            ->assertSee('Big chorus.')
+            ->assertSee('Song library')
+            ->assertSee('Featured')
             ->assertSee('Midnight Chorus')
             ->assertSee('The House Band')
             ->assertSee('03:33');
 
-        $this->get('/?view=popular')
+        $this->actingAs($user)
+            ->get('/?view=popular')
             ->assertOk()
             ->assertSee('Midnight Chorus');
 
-        $this->get('/?view=recently-added')
+        $this->actingAs($user)
+            ->get('/?view=recently-added')
             ->assertOk()
             ->assertSee('Midnight Chorus');
     }
