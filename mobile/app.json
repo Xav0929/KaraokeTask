@@ -1,12 +1,17 @@
 {
   "expo": {
-    "name": "Singalong Karaoke",
+    "name": "Awitify",
     "slug": "singalong-karaoke",
     "scheme": "singalong",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#100F13"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.singalong.karaoke"
@@ -14,7 +19,7 @@
     "android": {
       "package": "com.singalong.karaoke",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#C6283D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
