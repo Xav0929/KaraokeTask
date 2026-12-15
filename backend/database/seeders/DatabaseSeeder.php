@@ -25,6 +25,52 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedSongs();
+        $this->seedYoutubeSongs();
+    }
+
+    /** Karaoke videos played through the official YouTube embed. Add one line per song. */
+    private function seedYoutubeSongs(): void
+    {
+        // [title, artist, category, language, YouTube link or ID, length in seconds (or null)]
+        $list = [
+            ['Mahal Magmahal', 'Esremborak', 'OPM', 'Tagalog', 'sK9eNopeim4', null],
+            ["I'll Never Go", 'Erik Santos', 'OPM', 'English', '6FSiaetEdmc', null],
+            ['Be My Lady', 'Martin Nievera', 'OPM', 'English', 'UclCZ6Si7kY', null],
+            ['Iris', 'Goo Goo Dolls', 'Rock', 'English', 'FejKwi2hWVc', null],
+            ['The Day You Said Goodnight', 'Hale', 'OPM', 'English', 'iEHbaTpc19A', null],
+            ['How Do You Heal A Broken Heart', 'Chris Walker', 'Pop', 'English', 'j33QgSgB2QE', null],
+            ["There's No Easy Way", 'James Ingram', 'R&B', 'English', 'Tr_vcq7kVng', null],
+        ];
+
+        foreach ($list as [$title, $artist, $category, $language, $link, $seconds]) {
+            $id = \App\Services\YoutubeInfo::extractId($link);
+            $info = \App\Services\YoutubeInfo::lookup($id);
+
+            if (in_array($info['status'], ['blocked', 'invalid'], true)) {
+                $this->command?->warn("Skipped {$title}: the video cannot be embedded.");
+
+                continue;
+            }
+
+            DB::table('songs')->updateOrInsert(
+                ['title' => $title, 'artist' => $artist],
+                [
+                    'category_id' => Category::where('slug', Str::slug($category))->value('id'),
+                    'language' => $language,
+                    ...($seconds ? ['duration_seconds' => $seconds] : []),
+                    'media_provider' => 'youtube',
+                    'media_reference' => $id,
+                    'license_name' => $info['status'] === 'ok'
+                        ? Str::limit(\App\Services\YoutubeInfo::credit($info['channel']), 160, '')
+                        : 'Karaoke track on YouTube (official embed). Lyrics not stored.',
+                    'license_url' => \App\Services\YoutubeInfo::link($id),
+                    'rights_verified_at' => now(),
+                    'is_published' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            );
+        }
     }
 
     private function seedSongs(): void

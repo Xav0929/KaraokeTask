@@ -49,7 +49,7 @@ class YoutubeInfo
                 'format' => 'json',
             ]);
         } catch (\Throwable $e) {
-            return ['status' => 'offline'];
+            return ['status' => 'offline', 'error' => $e->getMessage()];
         }
 
         if (in_array($res->status(), [401, 403, 404], true)) {
