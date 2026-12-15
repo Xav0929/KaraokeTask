@@ -11,6 +11,13 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate([
+            'view' => ['nullable', 'string', 'max:30'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:70'],
+            'playlist' => ['nullable', 'integer'],
+        ]);
+
         $user = $request->user();
         $view = $request->query('view', 'discover');
         $playlist = $user?->playlists()->with('songs')->find($request->query('playlist'));
@@ -20,7 +27,7 @@ class HomeController extends Controller
         $songs = Song::published()
             ->with(['category', 'lyricCues'])
             ->when($query !== '', function ($builder) use ($query) {
-                $term = '%'.mb_strtolower($query).'%';
+                $term = '%'.addcslashes(mb_strtolower($query), '%_\\').'%';
                 $builder->where(function ($builder) use ($term) {
                     $builder->whereRaw('LOWER(title) LIKE ?', [$term])
                         ->orWhereRaw('LOWER(artist) LIKE ?', [$term]);

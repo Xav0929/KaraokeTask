@@ -31,7 +31,7 @@
                 <summary class="icon-button" aria-label="Playlist options" title="Playlist options">☰</summary>
                 <div class="playlist-actions-list">
                     <button type="button" onclick="this.closest('details').removeAttribute('open'); document.getElementById('playlist-edit-modal').showModal()">Edit name, details &amp; cover</button>
-                    <form method="post" action="{{ route('playlists.destroy', $playlist) }}" onsubmit="return confirm('Delete the playlist &quot;{{ addslashes($playlist->name) }}&quot;? The songs themselves stay in the library.')">
+                    <form method="post" action="{{ route('playlists.destroy', $playlist) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete the playlist "'.$playlist->name.'"? The songs themselves stay in the library.') }})">
                         @csrf
                         @method('DELETE')
                         <button class="danger" type="submit">Delete playlist</button>

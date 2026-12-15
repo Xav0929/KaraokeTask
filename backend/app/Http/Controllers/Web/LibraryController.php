@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\QueueItem;
 use App\Models\Song;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class LibraryController extends Controller
         return view('player', ['song' => $song->load(['category', 'lyricCues'])]);
     }
 
-    public function play(Request $request, Song $song): RedirectResponse
+    public function play(Request $request, Song $song): RedirectResponse|JsonResponse
     {
         abort_unless($song->is_published && $song->rights_verified_at, 404);
         $request->user()->listeningActivities()->create([

@@ -11,7 +11,7 @@ class SongPayloadController extends Controller
 {
     public function __invoke(Request $request, Song $song): JsonResponse
     {
-        abort_unless($song->is_published || $request->user()?->role === 'admin', 404);
+        abort_unless(($song->is_published && $song->rights_verified_at) || $request->user()?->role === 'admin', 404);
 
         $song->load('lyricCues');
 

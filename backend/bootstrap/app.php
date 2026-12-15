@@ -13,7 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Behind Vercel's proxy: use the real client address and https.
+        $middleware->trustProxies(at: '*');
+
+        // Adds X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and HSTS.
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

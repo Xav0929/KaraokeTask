@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -18,7 +19,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:80'],
             'email' => ['required', 'email', 'max:254', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'device_name' => ['sometimes', 'string', 'max:100'],
         ]);
 
@@ -83,14 +84,20 @@ class AuthController extends Controller
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:80'],
             'email' => ['sometimes', 'required', 'email', 'max:254', Rule::unique('users')->ignore($user->id)],
             'current_password' => ['required_with:password', 'current_password:sanctum'],
-            'password' => ['sometimes', 'required', 'string', 'min:8', 'confirmed'],
+            'password' => ['sometimes', 'required', 'string', Password::defaults(), 'confirmed'],
         ]);
 
         $user->fill(collect($data)->only(['name', 'email'])->all());
-        if (isset($data['password'])) {
+        $passwordChanged = isset($data['password']);
+        if ($passwordChanged) {
             $user->password = $data['password'];
         }
         $user->save();
+
+        // After a password change, sign out every other device.
+        if ($passwordChanged) {
+            $user->tokens()->where('id', '!=', $user->currentAccessToken()->id)->delete();
+        }
 
         return response()->json(['user' => $this->userPayload($user)]);
     }

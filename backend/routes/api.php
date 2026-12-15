@@ -14,8 +14,8 @@ use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
-    Route::post('/register', 'register')->middleware('throttle:10,1');
-    Route::post('/login', 'login')->middleware('throttle:10,1');
+    Route::post('/register', 'register')->middleware('throttle:5,1');
+    Route::post('/login', 'login')->middleware('throttle:login');
     Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
         Route::get('/me', 'me');
         Route::patch('/profile', 'updateProfile');
@@ -29,7 +29,7 @@ Route::get('/songs/{song}', [SongController::class, 'show']);
 Route::get('/songs/{song}/playback', [SongController::class, 'playback']);
 Route::get('/songs/{song}/lyrics', [SongController::class, 'lyrics']);
 
-Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
+Route::middleware(['auth:sanctum', EnsureUserIsActive::class, 'throttle:120,1'])->group(function () {
     Route::get('/favorites', [FavoriteController::class, 'index']);
     Route::post('/favorites/{song}', [FavoriteController::class, 'store']);
     Route::delete('/favorites/{song}', [FavoriteController::class, 'destroy']);

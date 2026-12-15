@@ -17,8 +17,8 @@ class KaraokeApiTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'Maya Singer',
             'email' => 'MAYA@example.test',
-            'password' => 'a-strong-password',
-            'password_confirmation' => 'a-strong-password',
+            'password' => 'A-strong-password1',
+            'password_confirmation' => 'A-strong-password1',
             'device_name' => 'Test phone',
         ]);
 
@@ -40,13 +40,13 @@ class KaraokeApiTest extends TestCase
         $this->post('/register', [
             'name' => 'Shared Account',
             'email' => 'shared@example.test',
-            'password' => 'a-strong-password',
-            'password_confirmation' => 'a-strong-password',
+            'password' => 'A-strong-password1',
+            'password_confirmation' => 'A-strong-password1',
         ])->assertRedirect();
 
         $this->postJson('/api/auth/login', [
             'email' => 'shared@example.test',
-            'password' => 'a-strong-password',
+            'password' => 'A-strong-password1',
         ])->assertOk()->assertJsonPath('user.email', 'shared@example.test');
     }
 

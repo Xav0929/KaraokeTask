@@ -18,12 +18,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'loginForm'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::get('/register', [AuthController::class, 'registerForm'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 });
 
-Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:240,1'])->group(function () {
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::get('/songs/{song}', [LibraryController::class, 'show'])->name('songs.show');
 
@@ -31,7 +31,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::get('/account', [AuthController::class, 'account'])->name('account');
     Route::put('/account', [AuthController::class, 'updateAccount'])->name('account.update');
 
-    Route::post('/songs/{song}/play', [LibraryController::class, 'play'])->name('songs.play');
+    Route::post('/songs/{song}/play', [LibraryController::class, 'play'])->middleware('throttle:60,1')->name('songs.play');
     Route::post('/now-playing/ping', NowPlayingController::class)->name('nowplaying.ping');
     Route::post('/songs/{song}/favorites', [LibraryController::class, 'favorite'])->name('songs.favorite');
     Route::delete('/songs/{song}/favorites', [LibraryController::class, 'unfavorite'])->name('songs.unfavorite');
@@ -47,7 +47,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::post('/playlists/{playlist}/details', PlaylistDetailsController::class)->name('playlists.details');
 
     Route::post('/lobbies', [LobbyController::class, 'store'])->name('lobbies.store');
-    Route::post('/lobbies/join', [LobbyController::class, 'join'])->name('lobbies.join');
+    Route::post('/lobbies/join', [LobbyController::class, 'join'])->middleware('throttle:10,1')->name('lobbies.join');
     Route::delete('/lobbies/{lobby}', [LobbyController::class, 'destroy'])->name('lobbies.destroy');
     Route::delete('/lobbies/{lobby}/leave', [LobbyController::class, 'leave'])->name('lobbies.leave');
     Route::delete('/lobbies/{lobby}/members/{user}', [LobbyController::class, 'kick'])->name('lobbies.kick');

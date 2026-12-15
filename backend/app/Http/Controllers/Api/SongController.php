@@ -24,7 +24,7 @@ class SongController extends Controller
             ->with(['category', 'lyricCues'])
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($query) use ($search) {
-                    $term = '%'.mb_strtolower($search).'%';
+                    $term = '%'.addcslashes(mb_strtolower($search), '%_\\').'%';
                     $query->whereRaw('LOWER(title) LIKE ?', [$term])
                         ->orWhereRaw('LOWER(artist) LIKE ?', [$term]);
                 });
