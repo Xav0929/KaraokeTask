@@ -70,6 +70,8 @@ class KaraokeApiTest extends TestCase
             'is_published' => true,
         ]);
 
+        $this->actingAs(User::factory()->create(), 'sanctum');
+
         $this->getJson('/api/songs?search=MOONLIGHT')
             ->assertOk()
             ->assertJsonCount(1, 'data')

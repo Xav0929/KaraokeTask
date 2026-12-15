@@ -13,6 +13,11 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
+// API switched off (the default): no /api routes exist, so every /api address is "not found".
+if (! config('features.api')) {
+    return;
+}
+
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::post('/register', 'register')->middleware('throttle:5,1');
     Route::post('/login', 'login')->middleware('throttle:login');
@@ -23,13 +28,15 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
     });
 });
 
-Route::get('/categories', [SongController::class, 'categories']);
-Route::get('/songs', [SongController::class, 'index']);
-Route::get('/songs/{song}', [SongController::class, 'show']);
-Route::get('/songs/{song}/playback', [SongController::class, 'playback']);
-Route::get('/songs/{song}/lyrics', [SongController::class, 'lyrics']);
+
 
 Route::middleware(['auth:sanctum', EnsureUserIsActive::class, 'throttle:120,1'])->group(function () {
+    Route::get('/categories', [SongController::class, 'categories']);
+    Route::get('/songs', [SongController::class, 'index']);
+    Route::get('/songs/{song}', [SongController::class, 'show']);
+    Route::get('/songs/{song}/playback', [SongController::class, 'playback']);
+    Route::get('/songs/{song}/lyrics', [SongController::class, 'lyrics']);
+
     Route::get('/favorites', [FavoriteController::class, 'index']);
     Route::post('/favorites/{song}', [FavoriteController::class, 'store']);
     Route::delete('/favorites/{song}', [FavoriteController::class, 'destroy']);

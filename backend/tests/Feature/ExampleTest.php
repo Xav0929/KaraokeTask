@@ -58,7 +58,7 @@ class ExampleTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertSee('Song library')
-            ->assertSee('Featured')
+            ->assertSee('Jump back in')
             ->assertSee('Midnight Chorus')
             ->assertSee('The House Band')
             ->assertSee('03:33');
