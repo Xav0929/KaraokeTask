@@ -9,6 +9,116 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}?v=2">
     <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}?v=2">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+<style>
+    .main-panel { display: flex; flex-direction: row; align-items: stretch; min-width: 0; }
+    .center-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar { justify-content: flex-start; padding-top: 22px !important; padding-bottom: 18px !important; background: linear-gradient(180deg, rgba(255,255,255,.03), transparent); }
+    .topbar-actions .search-box { height: 48px; border-radius: 999px !important; padding: 0 6px 0 18px; background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.1) !important; box-shadow: 0 6px 20px rgba(0,0,0,.28); transition: border-color .2s, box-shadow .2s, background .2s; }
+    .topbar-actions .search-box:hover { background: rgba(255,255,255,.07) !important; }
+    .topbar-actions .search-box:focus-within { border-color: rgba(255,77,106,.65) !important; box-shadow: 0 0 0 4px rgba(255,77,106,.16), 0 6px 20px rgba(0,0,0,.28); background: rgba(255,255,255,.08) !important; }
+    .topbar-actions .search-box input[type="search"] { background: transparent !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; font-size: 15px; }
+    .topbar-actions .search-box button { height: 36px; padding: 0 20px; border-radius: 999px !important; background: linear-gradient(135deg, #ff4d6a, #dc0a2d) !important; color: #fff !important; font-weight: 600; border: 0 !important; transition: filter .2s, transform .1s; }
+    .topbar-actions .search-box button:hover { filter: brightness(1.12); }
+    .topbar-actions .search-box button:active { transform: scale(.97); }
+    .topbar-actions { flex: 1; margin: 0; }
+    .topbar-actions .search-box { width: 100%; max-width: none; }
+    .rail-col { width: 340px; flex: none; padding: 24px 20px; border-left: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; align-self: flex-start; }
+    .rail-col .right-rail { position: static; width: auto; max-width: none; display: flex; flex-direction: column; gap: 16px; }
+    .content-grid { grid-template-columns: 1fr !important; }
+    .rail-col { padding: 14px; gap: 10px; overflow: hidden !important; }
+    .pl-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+    .pl-toggle { line-height: 1; }
+    .pl-chev { width: 24px; height: 24px; flex: none; margin-left: 2px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); display: inline-flex; align-items: center; justify-content: center; font-size: 0; color: #c9c9d1; transition: background .2s, color .2s, border-color .2s; }
+    .pl-chev::before { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-1px, -1px); transition: transform .2s; }
+    .pl-toggle:hover .pl-chev { background: rgba(255,77,106,.18); border-color: rgba(255,77,106,.5); color: #ff4d6a; }
+    .pl-collapsed .pl-chev::before { transform: rotate(-45deg) translate(-1px, -1px); }
+    .pl-collapsed .pl-chev { background: rgba(255,77,106,.14); color: #ff4d6a; }
+    .pl-collapsed .playlist-scroll { display: none !important; }
+    .pl-collapsed .rail-col .right-rail > .queue-card:has(.playlist-scroll) { flex: none !important; min-height: 0 !important; }
+    .shelf { margin: 12px 0 2px; }
+    .shelf .shelf-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .shelf .shelf-head { margin-bottom: 6px; }
+    .shelf .shelf-head h2 { font-size: 17px; }
+    .shelf .shelf-nav button { width: 26px; height: 26px; font-size: 16px; }
+    .shelf .shelf-track { gap: 10px; align-items: flex-start; padding: 2px 2px 8px; }
+    .shelf .shelf-card { flex: 0 0 128px !important; width: 128px !important; min-width: 128px !important; max-width: 128px !important; box-sizing: border-box; overflow: hidden; padding: 8px; border-radius: 12px; }
+    .shelf .shelf-art { width: 100%; aspect-ratio: 1 / 1; height: auto; font-size: 30px; margin-bottom: 8px; border-radius: 8px; }
+    .shelf .shelf-card strong { font-size: 13px; line-height: 1.3; }
+    .shelf .shelf-sub { font-size: 11.5px; }
+    .shelf .shelf-play { width: 32px; height: 32px; font-size: 12px; right: 6px; bottom: 6px; }
+    .shelf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .shelf-head h2 { font-size: 20px; margin: 0; }
+    .shelf-nav { display: flex; gap: 6px; }
+    .shelf-nav button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; transition: background .2s; }
+    .shelf-nav button:hover { background: rgba(255,77,106,.25); }
+    .shelf-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 12px; scrollbar-width: none; }
+    .shelf-track::-webkit-scrollbar { display: none; }
+    .shelf-card { flex: 0 0 158px; scroll-snap-align: start; display: block; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); color: inherit; text-decoration: none; transition: background .2s, transform .2s; }
+    .shelf-card:hover { background: rgba(255,255,255,.09); transform: translateY(-2px); }
+    .shelf-art { position: relative; aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: #fff; margin-bottom: 10px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+    .shelf-play { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px; border-radius: 50%; background: #dc0a2d; color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; box-shadow: 0 6px 14px rgba(0,0,0,.4); }
+    .shelf-card:hover .shelf-play { opacity: 1; transform: none; }
+    .shelf-card strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .shelf-sub { display: block; margin-top: 2px; font-size: 12.5px; color: #9a9aa6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .queue-scroll { max-height: 220px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    @media (min-width: 1101px) {
+        .rail-col { height: 100vh; }
+        .rail-col .right-rail { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+        .rail-col .right-rail > * { flex: none !important; }
+        .rail-col .right-rail > .queue-card:has(.playlist-scroll),
+        .rail-col .right-rail > .queue-card:has(.queue-scroll) { flex: 1 1 0 !important; min-height: 120px !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+        .rail-col .queue-heading { flex: none; }
+        .rail-col .playlist-scroll, .rail-col .queue-scroll { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; }
+    }
+    .rail-col .right-rail { height: 100%; min-height: 0; }
+    .rail-col .right-rail > * { flex: none; }
+    .rail-col .right-rail > .queue-card:has(.playlist-scroll) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .rail-col .playlist-scroll { max-height: none !important; flex: 1 1 auto; min-height: 84px; }
+    @media (max-width: 1100px) {
+        .rail-col { overflow: visible !important; }
+        .rail-col .right-rail { height: auto; }
+        .rail-col .playlist-scroll { max-height: 156px !important; flex: none; }
+    }
+    .rail-col::-webkit-scrollbar { display: none; }
+    .rail-col .right-rail { gap: 10px; }
+    .rail-col .right-rail > * { padding: 16px 18px !important; }
+    .rail-col .queue-heading { padding: 2px 0; }
+    .rail-col .playlist-scroll, .rail-col .queue-scroll { padding-right: 6px; margin-right: -4px; }
+    .pl-collapsed .rail-col .right-rail > .queue-card:has(.playlist-scroll) { padding: 18px 18px !important; }
+    .rail-col .queue-heading { margin-bottom: 6px; }
+    .rail-col .queue-empty { margin: 4px 0; font-size: 13px; }
+    .rail-col .playlist-link { padding: 7px 10px; }
+    .pl-thumb { width: 28px; height: 28px; flex: none; border-radius: 6px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.08); }
+    .pl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .playlist-scroll { max-height: 156px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; padding-right: 2px; }
+    .playlist-scroll::-webkit-scrollbar { width: 5px; }
+    .playlist-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 4px; }
+    @media (max-width: 1100px) {
+        .main-panel { flex-direction: column; }
+        .rail-col { width: auto; height: auto; position: static; border-left: 0; padding: 0 20px 20px; }
+    }
+</style>
+<script>
+(function () {
+    var k = 'plCollapsed';
+    try { if (localStorage.getItem(k) === '1') document.documentElement.classList.add('pl-collapsed'); } catch (e) {}
+    function toggle() {
+        var c = document.documentElement.classList.toggle('pl-collapsed');
+        try { localStorage.setItem(k, c ? '1' : '0'); } catch (e) {}
+    }
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-pl-toggle]')) toggle(); });
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-pl-toggle]')) { e.preventDefault(); toggle(); }
+    });
+})();
+
+document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-shelf-dir]');
+    if (!b) return;
+    var track = b.closest('.shelf').querySelector('.shelf-track');
+    track.scrollBy({ left: Number(b.dataset.shelfDir) * track.clientWidth * 0.8, behavior: 'smooth' });
+});
+</script>
 </head>
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
 <div class="app-shell">
@@ -42,7 +152,7 @@
                 @endauth
             </nav>
             @auth
-                @if(isset($playlists) && ! $isAdminUser)
+                @if(false && isset($playlists) && ! $isAdminUser)
                     <div class="sidebar-divider"></div>
                     <div class="playlist-heading">
                         <span class="sidebar-label">Playlists</span>
@@ -82,16 +192,18 @@
     @endunless
 
     <section class="main-panel">
+    <div class="center-col">
         @unless(request()->routeIs('login', 'register'))
             <header class="topbar">
-                <div class="topbar-start">
+                <!-- <div class="topbar-start">
                     <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar" data-drawer-open>☰</button>
                     <a class="mobile-brand" href="{{ route('home') }}" aria-label="Awitify home">
                         <img class="brand-logo" src="{{ asset('images/awitify-icon.png') }}" alt="" width="30" height="30">
                         <span class="brand-name">awit<span>ify</span></span>
                     </a>
                     <div class="breadcrumbs"><a href="{{ route('home') }}">Library</a><span aria-hidden="true">/</span><strong>@yield('title', 'Song library')</strong></div>
-                </div>
+                </div> -->
+                <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar" data-drawer-open>☰</button>
                 <div class="topbar-actions">
                     <form class="search-box" method="get" action="{{ route('home') }}" role="search">
                         @if(request()->routeIs('home') && request()->filled('view'))
@@ -137,7 +249,11 @@
                 <span>Licensed and verified karaoke library</span>
             </footer>
         @endunless
-    </section>
+    </div>
+    @hasSection('rail')
+        <aside class="rail-col" aria-label="Playlists, queue and lobby">@yield('rail')</aside>
+    @endif
+</section>
 </div>
 @unless(request()->routeIs('login', 'register'))
     <div class="gp gp--hidden" id="gp" data-kind="none" data-songs-url="{{ url('/songs') }}" data-next-url="{{ route('queue.next') }}" aria-label="Music player">

@@ -13,7 +13,7 @@
     $myLobby = auth()->check()
         ? \App\Models\Lobby::whereHas('members', fn ($q) => $q->where('users.id', auth()->id()))->first()
         : null;
-    $featuredSong = ($view === 'discover' && ! $hasFilters && $songs->currentPage() === 1) ? $songs->first() : null;
+    $featuredSong = null;
     $activeCategoryName = $selectedCategory
         ? $categories->firstWhere('slug', $selectedCategory)?->name
         : null;
@@ -133,6 +133,58 @@
     </section>
 @endif
 
+@foreach([] as $shelf)
+    @php $covers = ['album-peach', 'album-crimson', 'album-amber', 'album-blue', 'album-rose', 'album-green', 'album-coral', 'album-gold']; @endphp
+    <section class="shelf" aria-label="{{ $shelf['title'] }}">
+        <div class="shelf-head">
+            <h2>{{ $shelf['title'] }}</h2>
+            <div class="shelf-nav">
+                <button type="button" data-shelf-dir="-1" aria-label="Scroll left">‹</button>
+                <button type="button" data-shelf-dir="1" aria-label="Scroll right">›</button>
+            </div>
+        </div>
+        <div class="shelf-track">
+            @foreach($shelf['songs'] as $i => $s)
+                <a class="shelf-card" href="{{ route('songs.show', $s) }}">
+                    <div class="shelf-art {{ $covers[($s->id + $i) % 8] }}">
+                        <span aria-hidden="true">♫</span>
+                        <span class="shelf-play" aria-hidden="true">▶</span>
+                    </div>
+                    <strong>{{ $s->title }}</strong>
+                    <span class="shelf-sub">{{ $s->artist }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endforeach
+
+@foreach(($shelves ?? []) as $shelf)
+    <section class="shelf" aria-label="{{ $shelf['title'] }}">
+        <div class="shelf-head">
+            <h2>{{ $shelf['title'] }}</h2>
+            <div class="shelf-nav">
+                <button type="button" data-shelf-dir="-1" aria-label="Scroll left">‹</button>
+                <button type="button" data-shelf-dir="1" aria-label="Scroll right">›</button>
+            </div>
+        </div>
+        <div class="shelf-track">
+            @foreach($shelf['cards'] as $card)
+                <a class="shelf-card" href="{{ $card['url'] }}">
+                    <div class="shelf-art {{ $card['tone'] ?? 'album-crimson' }}">
+                        @if(!empty($card['cover']))
+                            <img src="{{ $card['cover'] }}" alt="">
+                        @else
+                            <span aria-hidden="true">{{ $card['icon'] ?? '♫' }}</span>
+                        @endif
+                    </div>
+                    <strong>{{ $card['title'] }}</strong>
+                    <span class="shelf-sub">{{ $card['sub'] }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endforeach
+
 <div class="content-grid @guest content-grid-single @endguest" id="song-library">
     <section class="library-section" aria-label="{{ $pageTitle }}">
         @if($songs->isNotEmpty())
@@ -231,13 +283,51 @@
     </section>
 
     @auth
-        <aside class="right-rail" aria-label="Song queue">
+        @section('rail')
+        <aside class="right-rail" aria-label="Playlists, queue and lobby">
+            @if(auth()->user()->role !== 'admin')
+            <section class="queue-card">
+                <div class="queue-heading">
+                    <h2 class="pl-toggle" data-pl-toggle role="button" tabindex="0" title="Collapse or expand playlists">Playlists <span>{{ $playlists->count() }}</span><i class="pl-chev" aria-hidden="true">⌄</i></h2>
+                    <details class="playlist-create-toggle" @if($errors->has('name')) open @endif>
+                        <summary aria-label="Create playlist" title="Create playlist">+</summary>
+                        <form class="playlist-create-form" method="post" action="{{ route('playlists.store') }}">
+                            @csrf
+                            <label class="sr-only" for="rail-new-playlist">New playlist name</label>
+                            <input id="rail-new-playlist" name="name" value="{{ old('name') }}" maxlength="80" placeholder="Playlist name" required>
+                            <button type="submit" aria-label="Save playlist">✓</button>
+                        </form>
+                    </details>
+                </div>
+                <div class="playlist-scroll">
+                @forelse($playlists as $item)
+                    <a class="playlist-link {{ $playlist?->id === $item->id ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'playlist', 'playlist' => $item->id]) }}"><span class="pl-thumb" aria-hidden="true">@if($item->cover_path)<img src="{{ asset('storage/'.$item->cover_path) }}?v={{ $item->updated_at?->timestamp }}" alt="">@else♫@endif</span>{{ $item->name }}<small>{{ $item->songs_count }}</small></a>
+                @empty
+                    <p class="queue-empty">No playlists yet. Use + to create one.</p>
+                @endforelse
+                </div>
+                @if(false)
+                    <button type="button" class="queue-manage-link" onclick="document.getElementById('playlists-modal').showModal()">View all {{ $playlists->count() }} playlists →</button>
+                    <dialog class="queue-modal" id="playlists-modal" onclick="if(event.target===this)this.close()">
+                        <div class="queue-modal-body">
+                            <div class="queue-modal-head">
+                                <h2>All playlists <span>{{ $playlists->count() }}</span></h2>
+                                <button type="button" class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">✕</button>
+                            </div>
+                            @foreach($playlists as $item)
+                                <a class="playlist-link {{ $playlist?->id === $item->id ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'playlist', 'playlist' => $item->id]) }}"><span class="pl-thumb" aria-hidden="true">@if($item->cover_path)<img src="{{ asset('storage/'.$item->cover_path) }}?v={{ $item->updated_at?->timestamp }}" alt="">@else♫@endif</span>{{ $item->name }}<small>{{ $item->songs_count }}</small></a>
+                            @endforeach
+                        </div>
+                    </dialog>
+                @endif
+            </section>
+            @endif
             <section class="queue-card">
                 <div class="queue-heading">
                     <h2>Up next <span>{{ $queue->count() }}</span></h2>
                     <button type="button" class="queue-manage-link" onclick="document.getElementById('queue-modal').showModal()">Manage</button>
                 </div>
-                @forelse($queue->take(6) as $item)
+                <div class="queue-scroll">@forelse($queue as $item)
                     <div class="queue-item">
                         <span class="queue-number">{{ str_pad((string) $item->position, 2, '0', STR_PAD_LEFT) }}</span>
                         <a class="queue-item-copy" href="{{ route('songs.show', $item->song) }}">
@@ -253,9 +343,11 @@
                 @empty
                     <p class="queue-empty">Your queue is empty. Use + next to any song to add it.</p>
                 @endforelse
+            </div>
             </section>
             @include('lobbies.card')
         </aside>
+        @endsection
 
         <dialog class="queue-modal" id="queue-modal" onclick="if(event.target===this)this.close()">
             <div class="queue-modal-body">

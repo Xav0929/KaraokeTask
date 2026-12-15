@@ -346,6 +346,15 @@
         swapPart(doc, '.breadcrumbs');
         swapPart(doc, '.topbar-actions');
 
+        // Right column (playlists, queue, lobby): swap, add or remove it to match the new page.
+        {
+            const oldRail = document.querySelector('.rail-col');
+            const newRail = doc.querySelector('.rail-col');
+            if (oldRail && newRail) oldRail.replaceWith(document.importNode(newRail, true));
+            else if (newRail) document.querySelector('.main-panel')?.appendChild(document.importNode(newRail, true));
+            else if (oldRail) oldRail.remove();
+        }
+
         // Sidebar: keep the header (nav.js holds references to it), swap the rest.
         const side = document.getElementById('app-sidebar');
         const newSide = doc.getElementById('app-sidebar');
