@@ -348,14 +348,21 @@
 
         // Right column (playlists, queue, lobby): swap, add or remove it to match the new page.
         {
-            const oldRail = document.querySelector('.rail-col');
-            const newRail = doc.querySelector('.rail-col');
-            if (oldRail && newRail) oldRail.replaceWith(document.importNode(newRail, true));
-            else if (newRail) document.querySelector('.main-panel')?.appendChild(document.importNode(newRail, true));
-            else if (oldRail) oldRail.remove();
+            const oldRail = document.querySelector('.upnext-bar');
+            const newBar = doc.querySelector('.upnext-bar');
+            if (oldBar && newBar) oldBar.replaceWith(document.importNode(newBar, true));
+            else if (newBar) document.querySelector('.center-col')?.prepend(document.importNode(newBar, true));
+            else if (oldBar) oldBar.remove();
+          //// Up next bar (above the search bar): swap, add or remove it to match the new page.
+        {
+            const oldBar = document.querySelector('.upnext-bar');
+            const newBar = doc.querySelector('.upnext-bar');
+            if (oldBar && newBar) oldBar.replaceWith(document.importNode(newBar, true));
+            else if (newBar) document.querySelector('.center-col')?.prepend(document.importNode(newBar, true));
+            else if (oldBar) oldBar.remove();
         }
 
-        // Sidebar: keep the header (nav.js holds references to it), swap the rest.
+        // Sidebar: keep the header (nav.js holds references to it), swap the rest.the rest.the rest.
         const side = document.getElementById('app-sidebar');
         const newSide = doc.getElementById('app-sidebar');
         if (side && newSide) {
@@ -451,4 +458,4 @@
     // Opened /songs/{id} directly (or refreshed): load it into the player.
     const auto = document.querySelector('[data-gp-autoload]');
     if (auto) load(auto.dataset.gpAutoload, { autoplay: false, expand: true });
-})();
+}})();

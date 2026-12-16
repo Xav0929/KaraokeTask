@@ -349,6 +349,32 @@
         </aside>
         @endsection
 
+        @section('upnext')
+        <section class="queue-card">
+            <div class="queue-heading">
+                <h2>Up next <span>{{ $queue->count() }}</span></h2>
+                <button type="button" class="queue-manage-link" onclick="document.getElementById('queue-modal').showModal()">Manage</button>
+            </div>
+            <div class="queue-scroll">
+                @forelse($queue as $item)
+                    <div class="queue-item">
+                        <a class="queue-item-copy" href="{{ route('songs.show', $item->song) }}">
+                            <strong>{{ $item->song->title }}</strong>
+                            <span>{{ $item->song->artist }}</span>
+                        </a>
+                        <form method="post" action="{{ route('queue.remove', $item) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button class="icon-button queue-remove" type="submit" aria-label="Remove {{ $item->song->title }} from queue" title="Remove from queue">×</button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="queue-empty">Your queue is empty. Use + next to any song to add it.</p>
+                @endforelse
+            </div>
+        </section>
+        @endsection
+
         <dialog class="queue-modal" id="queue-modal" onclick="if(event.target===this)this.close()">
             <div class="queue-modal-body">
                 <div class="queue-modal-head">

@@ -35,6 +35,40 @@
     .pl-collapsed .pl-chev { background: rgba(255,77,106,.14); color: #ff4d6a; }
     .pl-collapsed .playlist-scroll { display: none !important; }
     .pl-collapsed .rail-col .right-rail > .queue-card:has(.playlist-scroll) { flex: none !important; min-height: 0 !important; }
+    html body .rail-col .right-rail > .queue-card:has(.queue-scroll) { display: none !important; }
+    .upnext-bar { padding: 18px 40px 0; }
+    .upnext-bar + .topbar { padding-top: 14px !important; }
+    .upnext-bar .queue-card { display: flex; align-items: center; gap: 16px; padding: 10px 14px !important; border-radius: 14px; }
+    .upnext-bar .queue-heading { flex: none; display: flex; align-items: center; gap: 12px; margin: 0; }
+    .upnext-bar .queue-heading h2 { font-size: 15px; margin: 0; white-space: nowrap; }
+    .upnext-bar .queue-scroll { flex: 1; min-width: 0; display: flex; gap: 8px; max-height: none !important; overflow-x: auto; overflow-y: hidden !important; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    .upnext-bar .queue-item { flex: none; width: 210px; margin: 0; padding: 6px 10px; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: rgba(255,255,255,.04); }
+    .upnext-bar .queue-item-copy { min-width: 0; }
+    .upnext-bar .queue-item-copy strong, .upnext-bar .queue-item-copy span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .upnext-bar .queue-empty { margin: 0; font-size: 13px; }
+    .upnext-bar { padding: 20px 40px 0 !important; }
+    .upnext-bar .queue-card { gap: 18px !important; padding: 12px 16px !important; border-radius: 16px !important; background: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,.02)) !important; border: 1px solid rgba(255,255,255,.09) !important; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+    .upnext-bar .queue-heading { gap: 12px !important; padding-right: 18px; border-right: 1px solid rgba(255,255,255,.1); }
+    .upnext-bar .queue-heading h2 { display: flex; align-items: center; gap: 8px; font-size: 12px !important; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: #b9b9c4; }
+    .upnext-bar .queue-manage-link { font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,77,106,.4); background: rgba(255,77,106,.1); color: #ff4d6a; cursor: pointer; transition: background .2s, color .2s; }
+    .upnext-bar .queue-manage-link:hover { background: #ff4d6a; color: #fff; }
+    .upnext-bar .queue-scroll { counter-reset: up; gap: 10px !important; padding: 2px 0 6px; align-items: stretch; }
+    .upnext-bar .queue-item { counter-increment: up; display: flex; align-items: center; gap: 10px; width: 230px !important; padding: 8px 10px 8px 8px !important; border-radius: 12px !important; background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.08) !important; transition: transform .15s, border-color .15s, background .15s; }
+    .upnext-bar .queue-item::before { content: counter(up); flex: none; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.08); color: #d4d4dc; font-size: 13px; font-weight: 700; }
+    .upnext-bar .queue-item:first-child { border-color: rgba(255,77,106,.45) !important; background: rgba(255,77,106,.08) !important; }
+    .upnext-bar .queue-item:first-child::before { background: linear-gradient(135deg, #ff4d6a, #dc0a2d); color: #fff; }
+    .upnext-bar .queue-item:hover { transform: translateY(-1px); background: rgba(255,255,255,.09) !important; }
+    .upnext-bar .queue-item-copy { flex: 1; min-width: 0; }
+    .upnext-bar .queue-item-copy strong { font-size: 13px; font-weight: 600; }
+    .upnext-bar .queue-item-copy span { font-size: 11.5px; color: #9a9aa6; }
+    .upnext-bar .queue-remove { flex: none; opacity: .45; transition: opacity .15s; }
+    .upnext-bar .queue-item:hover .queue-remove { opacity: 1; }
+    .upnext-bar .queue-empty { color: #9a9aa6; }
+    @media (max-width: 820px) {
+        .upnext-bar { padding: 14px 16px 0 !important; }
+        .upnext-bar .queue-card { flex-direction: column; align-items: stretch; }
+        .upnext-bar .queue-heading { border-right: 0; padding-right: 0; justify-content: space-between; }
+    }
     .shelf { margin: 12px 0 2px; }
     .shelf .shelf-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .shelf .shelf-head { margin-bottom: 6px; }
@@ -194,6 +228,7 @@ document.addEventListener('click', function (e) {
     <section class="main-panel">
     <div class="center-col">
         @unless(request()->routeIs('login', 'register'))
+            @hasSection('upnext')<div class="upnext-bar">@yield('upnext')</div>@endif
             <header class="topbar">
                 <!-- <div class="topbar-start">
                     <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar" data-drawer-open>☰</button>
