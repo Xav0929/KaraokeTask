@@ -178,6 +178,7 @@ document.addEventListener('click', function (e) {
                     <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>@endunless
                     @if($isAdminUser)
                         <a class="nav-item {{ request()->routeIs('admin.index') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">⚙</span><span>Library control</span></a>
+                    <a class="nav-item {{ request()->routeIs('admin.albums.*') ? 'nav-active' : '' }}" href="{{ route('admin.albums.index') }}"><span class="nav-symbol" aria-hidden="true">◫</span><span>Albums</span></a>
                     @endif
                     <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
 

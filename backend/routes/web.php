@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AlbumController;
 use App\Http\Controllers\Web\AdminDashboardController;
 use App\Http\Controllers\Web\NowPlayingController;
 use App\Http\Controllers\Web\AuthController;
@@ -69,5 +70,6 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:240,1'])->group(
         Route::post('/categories', [AdminController::class, 'storeCategory'])->name('categories.store');
         Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.destroy');
         Route::patch('/users/{user}/status', [AdminController::class, 'updateUserStatus'])->name('users.status');
+        Route::resource('albums', AlbumController::class)->except('show');
     });
 });

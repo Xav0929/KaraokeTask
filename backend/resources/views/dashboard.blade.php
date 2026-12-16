@@ -7,6 +7,7 @@
         'favorites' => 'Favorites',
         'recent' => 'Recently played',
         'playlist' => $playlist?->name ?? 'Playlists',
+        'album' => $album?->name ?? 'Album',
         default => 'Song library',
     };
     $hasFilters = $search !== '' || (bool) $selectedCategory;

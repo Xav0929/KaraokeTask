@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Album;
 use App\Models\Category;
 use App\Models\Song;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class HomeController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:70'],
             'playlist' => ['nullable', 'integer'],
+            'album' => ['nullable', 'integer'],
         ]);
 
         $user = $request->user();
@@ -23,6 +25,7 @@ class HomeController extends Controller
         $playlist = $user?->playlists()->with('songs')->find($request->query('playlist'));
         $query = trim((string) $request->query('q', ''));
         $category = $request->query('category');
+        $album = $view === 'album' ? Album::where('is_published', true)->find($request->query('album')) : null;
 
         $songs = Song::published()
             ->with(['category', 'lyricCues'])
@@ -52,6 +55,15 @@ class HomeController extends Controller
                     ->join('playlist_song', 'songs.id', '=', 'playlist_song.song_id')
                     ->where('playlist_song.playlist_id', $playlist->id)
                     ->orderBy('playlist_song.position')
+                    ->select('songs.*');
+            } else {
+                $songs->whereRaw('1 = 0');
+            }
+        } elseif ($view === 'album') {
+            if ($album) {
+                $songs->join('album_song', 'songs.id', '=', 'album_song.song_id')
+                    ->where('album_song.album_id', $album->id)
+                    ->orderBy('album_song.position')
                     ->select('songs.*');
             } else {
                 $songs->whereRaw('1 = 0');
@@ -99,6 +111,15 @@ class HomeController extends Controller
             $total = Song::published()->count();
             $cards = [];
 
+            $albumTones = ['album-crimson', 'album-amber', 'album-blue', 'album-rose', 'album-green', 'album-coral'];
+            $albumRows = Album::where('is_published', true)
+                ->withCount(['songs' => fn ($q) => $q->published()])
+                ->orderBy('sort_order')->orderBy('name')->get()
+                ->filter(fn ($a) => $a->songs_count > 0)->values();
+            foreach ($albumRows as $i => $alb) {
+                $cards[] = ['title' => $alb->name, 'sub' => 'Album · '.$label($alb->songs_count), 'url' => route('home', ['view' => 'album', 'album' => $alb->id]), 'icon' => '♫', 'tone' => $albumTones[$i % count($albumTones)], 'cover' => $alb->cover_url];
+            }
+
             if ($total > 0) {
                 $cards[] = ['title' => 'Popular', 'sub' => 'Most played', 'url' => route('home', ['view' => 'popular']), 'icon' => '↗', 'tone' => 'album-crimson'];
             }
@@ -129,7 +150,7 @@ class HomeController extends Controller
                 }
             }
 
-            $shelves = $cards ? [['title' => 'Jump back in', 'cards' => array_slice($cards, 0, 14)]] : [];
+            $shelves = $cards ? [['title' => 'Jump back in', 'cards' => array_slice($cards, 0, 20)]] : [];
         }
 
         return view('dashboard', [
@@ -138,6 +159,7 @@ class HomeController extends Controller
             'categories' => Category::orderBy('name')->get(),
             'playlists' => $user?->playlists()->withCount('songs')->orderBy('name')->get() ?? collect(),
             'playlist' => $playlist,
+            'album' => $album,
             'view' => $view,
             'search' => $query,
             'selectedCategory' => $category,

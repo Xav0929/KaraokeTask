@@ -6,22 +6,30 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-    public function up(): void
+        public function up(): void
     {
-        Schema::create('albums_tables', function (Blueprint $table) {
+        Schema::create('albums', function (Blueprint $table) {
             $table->id();
+            $table->string('name', 80);
+            $table->string('description', 300)->nullable();
+            $table->string('cover_url', 2048)->nullable();
+            $table->boolean('is_published')->default(true);
+            $table->unsignedSmallInteger('sort_order')->default(0);
             $table->timestamps();
+        });
+
+        Schema::create('album_song', function (Blueprint $table) {
+            $table->foreignId('album_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('song_id')->constrained()->cascadeOnDelete();
+            $table->unsignedSmallInteger('position')->default(0);
+            $table->timestamps();
+            $table->primary(['album_id', 'song_id']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('albums_tables');
+        Schema::dropIfExists('album_song');
+        Schema::dropIfExists('albums');
     }
 };
