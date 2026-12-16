@@ -327,6 +327,8 @@
                     <h2>Up next <span>{{ $queue->count() }}</span></h2>
                     <button type="button" class="queue-manage-link" onclick="document.getElementById('queue-modal').showModal()">Manage</button>
                 </div>
+                <button type="button" class="up-arrow up-arrow-prev" data-up-dir="-1" aria-label="Previous songs">‹</button>
+                <button type="button" class="up-arrow up-arrow-next" data-up-dir="1" aria-label="Next songs">›</button>
                 <div class="queue-scroll">@forelse($queue as $item)
                     <div class="queue-item">
                         <span class="queue-number">{{ str_pad((string) $item->position, 2, '0', STR_PAD_LEFT) }}</span>
@@ -355,7 +357,9 @@
                 <h2>Up next <span>{{ $queue->count() }}</span></h2>
                 <button type="button" class="queue-manage-link" onclick="document.getElementById('queue-modal').showModal()">Manage</button>
             </div>
-            <div class="queue-scroll">
+            <button type="button" class="up-arrow up-arrow-prev" data-up-dir="-1" aria-label="Previous songs">‹</button>
+                <button type="button" class="up-arrow up-arrow-next" data-up-dir="1" aria-label="Next songs">›</button>
+                <div class="queue-scroll">
                 @forelse($queue as $item)
                     <div class="queue-item">
                         <a class="queue-item-copy" href="{{ route('songs.show', $item->song) }}">
