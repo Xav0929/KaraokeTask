@@ -154,7 +154,7 @@ class HomeController extends Controller
                 }
             }
 
-            $cards = array_values(array_filter($cards, fn ($c) => str_contains($c['url'], 'view=album')));
+            
             $shelves = ($cards || $isAdmin) ? [['title' => 'Jump back in', 'cards' => array_slice($cards, 0, 20)]] : [];
         }
 

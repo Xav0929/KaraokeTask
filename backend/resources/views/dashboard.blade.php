@@ -47,6 +47,13 @@
                         <button type="button" class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">✕</button>
                     </div>
                     <form class="playlist-edit-form" method="post" action="{{ route('playlists.details', $playlist) }}" enctype="multipart/form-data" data-no-reopen>
+                        <div class="pl-edit-head">
+                            <div class="pl-edit-cover">@if($playlist->cover_path)<img src="{{ asset('storage/'.$playlist->cover_path) }}?v={{ $playlist->updated_at?->timestamp }}" alt="">@else<span aria-hidden="true">♫</span>@endif</div>
+                            <div>
+                                <strong>{{ $playlist->name }}</strong>
+                                <small>{{ $playlist->songs->count() }} {{ Str::plural('song', $playlist->songs->count()) }}</small>
+                            </div>
+                        </div>
                         @csrf
                         <label>Name
                             <input name="name" value="{{ old('name', $playlist->name) }}" maxlength="80" required>

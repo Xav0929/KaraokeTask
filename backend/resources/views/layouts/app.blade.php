@@ -110,6 +110,34 @@
 
     /* ---------- "Jump back in" cards ---------- */
     .shelf { margin: 12px 0 2px; }
+    #playlist-edit-modal { width: min(480px, 94vw); padding: 0; overflow: hidden !important; border-radius: 20px !important; border: 1px solid rgba(255,255,255,.12) !important; background: linear-gradient(160deg, rgba(42,38,50,.98), rgba(22,20,28,.98)) !important; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+    #playlist-edit-modal::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
+    #playlist-edit-modal[open], .album-modal[open] { display: flex !important; flex-direction: column; max-height: 90vh !important; max-height: 90dvh !important; }
+    #playlist-edit-modal .queue-modal-body, .album-modal .queue-modal-body { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto !important; padding: 22px 24px 28px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    #playlist-edit-modal .playlist-edit-form { padding-bottom: 6px; }
+    @media (max-height: 700px) {
+        #playlist-edit-modal .pl-edit-head { padding: 8px 12px; }
+        #playlist-edit-modal .pl-edit-cover { width: 48px; height: 48px; font-size: 20px; }
+        .playlist-edit-form textarea { min-height: 60px; }
+    }
+    #playlist-edit-modal .queue-modal-head h2 { font-size: 20px; margin: 0; }
+    .playlist-edit-form { display: flex; flex-direction: column; gap: 14px; }
+    .pl-edit-head { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+    .pl-edit-cover { flex: none; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #fff; background: linear-gradient(135deg, #ff4d6a, #dc0a2d); box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+    .pl-edit-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pl-edit-head strong { display: block; font-size: 15px; }
+    .pl-edit-head small { color: #9a9aa6; font-size: 12px; }
+    .playlist-edit-form label { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9a9aa6; }
+    .playlist-edit-form input:not([type="file"]):not([type="checkbox"]), .playlist-edit-form textarea { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #fff; font: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; transition: border-color .2s, box-shadow .2s, background .2s; }
+    .playlist-edit-form textarea { resize: vertical; min-height: 84px; }
+    .playlist-edit-form input:not([type="file"]):not([type="checkbox"]):focus, .playlist-edit-form textarea:focus { outline: 0; border-color: rgba(255,77,106,.65); box-shadow: 0 0 0 4px rgba(255,77,106,.16); background: rgba(255,255,255,.08); }
+    .playlist-edit-form input[type="file"] { padding: 12px; border: 1.5px dashed rgba(255,255,255,.28); border-radius: 12px; background: rgba(255,255,255,.03); color: #9a9aa6; font-size: 13px; letter-spacing: 0; text-transform: none; cursor: pointer; transition: border-color .2s, background .2s; }
+    .playlist-edit-form input[type="file"]:hover { border-color: rgba(255,77,106,.6); background: rgba(255,77,106,.06); }
+    .playlist-edit-form input[type="file"]::file-selector-button { margin-right: 12px; padding: 7px 16px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ff4d6a, #dc0a2d); color: #fff; font-weight: 600; font-size: 12px; cursor: pointer; }
+    .playlist-edit-form label.check { flex-direction: row; align-items: center; gap: 10px; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #c9c9d1; cursor: pointer; }
+    .playlist-edit-form label.check input { width: 16px; height: 16px; accent-color: #dc0a2d; }
+    .playlist-edit-form .button { height: 46px; margin-top: 4px; border-radius: 999px; font-weight: 700; background: linear-gradient(135deg, #ff4d6a, #dc0a2d); box-shadow: 0 8px 20px rgba(220,10,45,.35); }
+    .playlist-edit-form .button:hover { filter: brightness(1.1); }
     .album-modal { overflow: hidden !important; max-height: 90vh; }
     .album-modal .queue-modal-body { max-height: 90vh !important; overflow-y: auto !important; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
     .album-preview img[hidden], [data-preview-img][hidden] { display: none !important; }
@@ -255,6 +283,18 @@ document.addEventListener('input', function (e) {
         }
     });
 })();
+</script>
+<script>
+document.addEventListener('change', function (e) {
+    var i = e.target;
+    if (!i.matches || !i.matches('#playlist-edit-modal input[type="file"]')) return;
+    var f = i.files[0];
+    if (!f || !/^image\//.test(f.type)) return;
+    var box = i.closest('dialog').querySelector('.pl-edit-cover');
+    var r = new FileReader();
+    r.onload = function () { box.innerHTML = '<img alt="">'; box.firstChild.src = r.result; };
+    r.readAsDataURL(f);
+});
 </script>
 </head>
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
