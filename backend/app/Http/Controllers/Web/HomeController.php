@@ -21,11 +21,12 @@ class HomeController extends Controller
         ]);
 
         $user = $request->user();
+        $isAdmin = $user?->role === 'admin';
         $view = $request->query('view', 'discover');
         $playlist = $user?->playlists()->with('songs')->find($request->query('playlist'));
         $query = trim((string) $request->query('q', ''));
         $category = $request->query('category');
-        $album = $view === 'album' ? Album::where('is_published', true)->find($request->query('album')) : null;
+        $album = $view === 'album' ? Album::when(! $isAdmin, fn ($q) => $q->where('is_published', true))->find($request->query('album')) : null;
 
         $songs = Song::published()
             ->with(['category', 'lyricCues'])
@@ -112,12 +113,15 @@ class HomeController extends Controller
             $cards = [];
 
             $albumTones = ['album-crimson', 'album-amber', 'album-blue', 'album-rose', 'album-green', 'album-coral'];
-            $albumRows = Album::where('is_published', true)
+            $albumRows = Album::query()->when(! $isAdmin, fn ($q) => $q->where('is_published', true))
                 ->withCount(['songs' => fn ($q) => $q->published()])
                 ->orderBy('sort_order')->orderBy('name')->get()
-                ->filter(fn ($a) => $a->songs_count > 0)->values();
+                ->filter(fn ($a) => $isAdmin || $a->songs_count > 0)->values();
+            $albumSongIds = $isAdmin
+                ? \Illuminate\Support\Facades\DB::table('album_song')->orderBy('position')->get()->groupBy('album_id')->map(fn ($rows) => $rows->pluck('song_id')->all())
+                : collect();
             foreach ($albumRows as $i => $alb) {
-                $cards[] = ['title' => $alb->name, 'sub' => 'Album · '.$label($alb->songs_count), 'url' => route('home', ['view' => 'album', 'album' => $alb->id]), 'icon' => '♫', 'tone' => $albumTones[$i % count($albumTones)], 'cover' => $alb->cover_url];
+                $cards[] = ['title' => $alb->name, 'sub' => 'Album · '.$label($alb->songs_count), 'url' => route('home', ['view' => 'album', 'album' => $alb->id]), 'icon' => '♫', 'tone' => $albumTones[$i % count($albumTones)], 'cover' => $alb->cover_url, 'draft' => ! $alb->is_published, 'album' => $isAdmin ? ['id' => $alb->id, 'name' => $alb->name, 'description' => $alb->description, 'cover_url' => $alb->cover_url, 'sort_order' => $alb->sort_order, 'is_published' => $alb->is_published, 'song_ids' => $albumSongIds[$alb->id] ?? []] : null];
             }
 
             if ($total > 0) {
@@ -150,7 +154,8 @@ class HomeController extends Controller
                 }
             }
 
-            $shelves = $cards ? [['title' => 'Jump back in', 'cards' => array_slice($cards, 0, 20)]] : [];
+            $cards = array_values(array_filter($cards, fn ($c) => str_contains($c['url'], 'view=album')));
+            $shelves = ($cards || $isAdmin) ? [['title' => 'Jump back in', 'cards' => array_slice($cards, 0, 20)]] : [];
         }
 
         return view('dashboard', [
@@ -160,6 +165,7 @@ class HomeController extends Controller
             'playlists' => $user?->playlists()->withCount('songs')->orderBy('name')->get() ?? collect(),
             'playlist' => $playlist,
             'album' => $album,
+            'adminSongs' => $isAdmin ? Song::orderBy('title')->get(['id', 'title', 'artist']) : collect(),
             'view' => $view,
             'search' => $query,
             'selectedCategory' => $category,

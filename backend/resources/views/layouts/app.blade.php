@@ -110,6 +110,38 @@
 
     /* ---------- "Jump back in" cards ---------- */
     .shelf { margin: 12px 0 2px; }
+    .album-modal { overflow: hidden !important; max-height: 90vh; }
+    .album-modal .queue-modal-body { max-height: 90vh !important; overflow-y: auto !important; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    .album-preview img[hidden], [data-preview-img][hidden] { display: none !important; }
+    .cover-drop { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 14px 16px; border: 1.5px dashed rgba(255,255,255,.28); border-radius: 12px; background: rgba(255,255,255,.03); cursor: pointer; transition: border-color .2s, background .2s; }
+    .cover-drop:hover { border-color: rgba(255,77,106,.6); background: rgba(255,77,106,.06); }
+    .cover-drop.is-over { border-color: #ff4d6a; background: rgba(255,77,106,.14); }
+    .cover-drop.has-image { border-style: solid; border-color: rgba(255,77,106,.45); }
+    .cover-drop-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; background: rgba(255,255,255,.08); color: #ff4d6a; }
+    .cover-drop-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; }
+    .cover-drop-copy small { font-size: 12px; font-weight: 400; color: #9a9aa6; }
+    .cover-remove { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #fff; font-size: 12px; cursor: pointer; }
+    .cover-remove:hover { background: #dc0a2d; border-color: #dc0a2d; }
+    .shelf-add { scroll-snap-align: start; }
+    .shelf-nav { align-items: center; }
+    .shelf-nav .shelf-add-head { width: auto; height: 26px; padding: 0 12px; margin-right: 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; border: 1px solid rgba(255,77,106,.45); background: rgba(255,77,106,.12); color: #ff4d6a; }
+    .shelf-nav .shelf-add-head:hover { background: #ff4d6a; color: #fff; }
+    .shelf .shelf-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .shelf-card { position: relative; }
+    .album-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; z-index: 2; }
+    .album-tool { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: rgba(0,0,0,.62); color: #fff; border: 1px solid rgba(255,255,255,.25); cursor: pointer; }
+    .album-tool:hover { background: #dc0a2d; border-color: #dc0a2d; }
+    .album-draft { position: absolute; left: 12px; top: 12px; z-index: 2; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.68); color: #ffd27a; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+    .shelf-add { flex: 0 0 128px; width: 128px; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; border-radius: 12px; border: 1.5px dashed rgba(255,255,255,.25); background: transparent; color: #c9c9d1; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+    .shelf-add:hover { background: rgba(255,77,106,.1); border-color: rgba(255,77,106,.6); color: #fff; }
+    .shelf-add-plus { font-size: 30px; line-height: 1; }
+    .album-modal { width: min(560px, 94vw); }
+    .album-modal .stack-form { display: flex; flex-direction: column; gap: 10px; }
+    .album-preview { width: 128px; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.04); margin-bottom: 4px; }
+    .album-preview .shelf-art { position: relative; aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 30px; color: #fff; margin-bottom: 8px; overflow: hidden; }
+    .album-preview .shelf-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .album-preview strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .album-songs { max-height: 200px; overflow-y: auto; margin-top: 6px; padding-right: 6px; }
     .shelf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
     .shelf-head h2 { font-size: 17px; margin: 0; }
     .shelf-nav { display: flex; gap: 6px; }
@@ -151,6 +183,79 @@ document.addEventListener('click', function (e) {
     sc.scrollBy({ left: Number(u.dataset.upDir) * sc.clientWidth * 0.8, behavior: 'smooth' });
 });
 </script>
+<script>
+document.addEventListener('input', function (e) {
+    var f = e.target.closest('[data-album-form]');
+    if (!f) return;
+    var name = f.querySelector('[name="name"]').value.trim();
+    f.querySelector('[data-preview-name]').textContent = name || 'New album';
+    var url = f.querySelector('[name="cover_url"]').value.trim();
+    var img = f.querySelector('[data-preview-img]');
+    if (/^(https:\/\/|data:image\/)/i.test(url)) { img.src = url; img.hidden = false; } else { img.hidden = true; }
+    var n = f.querySelectorAll('input[name="song_ids[]"]:checked').length;
+    f.querySelector('[data-preview-sub]').textContent = n + (n === 1 ? ' song' : ' songs');
+});
+</script>
+<script>
+(function () {
+    var SIZE = 320;
+    function zoneOf(e) { return e.target && e.target.closest ? e.target.closest('[data-cover-drop]') : null; }
+    function setCover(zone, dataUrl, label) {
+        var form = zone.closest('[data-album-form]');
+        zone.querySelector('[data-cover-value]').value = dataUrl;
+        var img = form && form.querySelector('[data-preview-img]');
+        if (img) { if (dataUrl) { img.src = dataUrl; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); } }
+        zone.querySelector('[data-cover-remove]').hidden = !dataUrl;
+        zone.querySelector('[data-cover-text]').textContent = label;
+        zone.classList.toggle('has-image', !!dataUrl);
+    }
+    function handle(zone, file) {
+        if (!zone || !file) return;
+        var text = zone.querySelector('[data-cover-text]');
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { text.textContent = 'Please use a JPG, PNG or WEBP image.'; return; }
+        var reader = new FileReader();
+        reader.onload = function () {
+            var im = new Image();
+            im.onload = function () {
+                var side = Math.min(im.width, im.height);
+                var size = Math.min(SIZE, side);
+                var c = document.createElement('canvas');
+                c.width = size; c.height = size;
+                var ctx = c.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, size, size);
+                ctx.drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, size, size);
+                setCover(zone, c.toDataURL('image/jpeg', 0.78), '✓ ' + file.name);
+            };
+            im.onerror = function () { text.textContent = 'That file could not be read as an image.'; };
+            im.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    }
+    document.addEventListener('dragover', function (e) { var z = zoneOf(e); if (z) { e.preventDefault(); z.classList.add('is-over'); } });
+    document.addEventListener('dragleave', function (e) { var z = zoneOf(e); if (z) z.classList.remove('is-over'); });
+    document.addEventListener('drop', function (e) {
+        var z = zoneOf(e);
+        if (!z) return;
+        e.preventDefault();
+        z.classList.remove('is-over');
+        handle(z, e.dataTransfer && e.dataTransfer.files[0]);
+    });
+    document.addEventListener('click', function (e) {
+        if (e.target.matches && e.target.matches('[data-cover-file]')) return;
+        var rm = e.target.closest ? e.target.closest('[data-cover-remove]') : null;
+        if (rm) { e.preventDefault(); e.stopPropagation(); setCover(rm.closest('[data-cover-drop]'), '', 'Drag & drop an image here'); return; }
+        var z = zoneOf(e);
+        if (z) z.querySelector('[data-cover-file]').click();
+    });
+    document.addEventListener('change', function (e) {
+        if (e.target.matches && e.target.matches('[data-cover-file]')) {
+            handle(e.target.closest('[data-cover-drop]'), e.target.files[0]);
+            e.target.value = '';
+        }
+    });
+})();
+</script>
 </head>
 <body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
 <div class="app-shell">
@@ -178,7 +283,7 @@ document.addEventListener('click', function (e) {
                     <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>@endunless
                     @if($isAdminUser)
                         <a class="nav-item {{ request()->routeIs('admin.index') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">⚙</span><span>Library control</span></a>
-                    <a class="nav-item {{ request()->routeIs('admin.albums.*') ? 'nav-active' : '' }}" href="{{ route('admin.albums.index') }}"><span class="nav-symbol" aria-hidden="true">◫</span><span>Albums</span></a>
+                    
                     @endif
                     <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
 

@@ -39,7 +39,7 @@ class AlbumController extends Controller
             return $album;
         });
 
-        return redirect()->route('admin.albums.index')->with('status', "Album \"{$album->name}\" created.");
+        return redirect()->route('home', ['view' => 'discover'])->with('status', "Album \"{$album->name}\" created.");
     }
 
     public function edit(Album $album)
@@ -60,14 +60,14 @@ class AlbumController extends Controller
             $this->syncSongs($album, $data['song_ids'] ?? []);
         });
 
-        return redirect()->route('admin.albums.index')->with('status', "Album \"{$album->name}\" updated.");
+        return redirect()->route('home', ['view' => 'discover'])->with('status', "Album \"{$album->name}\" updated.");
     }
 
     public function destroy(Album $album): RedirectResponse
     {
         $album->delete();
 
-        return redirect()->route('admin.albums.index')->with('status', 'Album deleted. Its songs stay in the library.');
+        return redirect()->route('home', ['view' => 'discover'])->with('status', 'Album deleted. Its songs stay in the library.');
     }
 
     private function validated(Request $request): array
@@ -77,7 +77,16 @@ class AlbumController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:1', 'max:80'],
             'description' => ['nullable', 'string', 'max:300'],
-            'cover_url' => ['nullable', 'url:https', 'max:2048'],
+            'cover_url' => ['nullable', 'string', 'max:400000', function ($attribute, $value, $fail) {
+                $isLink = preg_match('#^https://\S+$#', $value) === 1;
+                $comma = strpos($value, ',');
+                $isImage = preg_match('#^data:image/(jpeg|png|webp);base64,#', $value) === 1
+                    && $comma !== false
+                    && strspn(substr($value, $comma + 1), 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=') === strlen($value) - $comma - 1;
+                if (! $isLink && ! $isImage) {
+                    $fail('The cover must be an image (JPG, PNG or WEBP).');
+                }
+            }],
             'is_published' => ['required', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'song_ids' => ['nullable', 'array', 'max:500'],

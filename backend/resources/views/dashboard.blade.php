@@ -140,11 +140,17 @@
         <div class="shelf-head">
             <h2>{{ $shelf['title'] }}</h2>
             <div class="shelf-nav">
+                @if(auth()->user()?->role === 'admin')
+                    <button type="button" class="shelf-add-head" onclick="document.getElementById('album-dialog-new').showModal()">+ Add album</button>
+                @endif
                 <button type="button" data-shelf-dir="-1" aria-label="Scroll left">‹</button>
                 <button type="button" data-shelf-dir="1" aria-label="Scroll right">›</button>
             </div>
         </div>
         <div class="shelf-track">
+            @if(auth()->user()?->role === 'admin')
+                <button type="button" class="shelf-add" onclick="document.getElementById('album-dialog-new').showModal()"><span class="shelf-add-plus" aria-hidden="true">＋</span><strong>Add album</strong><span class="shelf-sub">New collection</span></button>
+            @endif
             @foreach($shelf['songs'] as $i => $s)
                 <a class="shelf-card" href="{{ route('songs.show', $s) }}">
                     <div class="shelf-art {{ $covers[($s->id + $i) % 8] }}">
@@ -164,27 +170,112 @@
         <div class="shelf-head">
             <h2>{{ $shelf['title'] }}</h2>
             <div class="shelf-nav">
+                @if(auth()->user()?->role === 'admin')
+                    <button type="button" class="shelf-add-head" onclick="document.getElementById('album-dialog-new').showModal()">+ Add album</button>
+                @endif
                 <button type="button" data-shelf-dir="-1" aria-label="Scroll left">‹</button>
                 <button type="button" data-shelf-dir="1" aria-label="Scroll right">›</button>
             </div>
         </div>
         <div class="shelf-track">
+            @if(auth()->user()?->role === 'admin')
+                <button type="button" class="shelf-add" onclick="document.getElementById('album-dialog-new').showModal()"><span class="shelf-add-plus" aria-hidden="true">＋</span><strong>Add album</strong><span class="shelf-sub">New collection</span></button>
+            @endif
             @foreach($shelf['cards'] as $card)
                 <a class="shelf-card" href="{{ $card['url'] }}">
                     <div class="shelf-art {{ $card['tone'] ?? 'album-crimson' }}">
                         @if(!empty($card['cover']))
-                            <img src="{{ $card['cover'] }}" alt="">
+                            <span aria-hidden="true">{{ $card['icon'] ?? '♫' }}</span><img src="{{ $card['cover'] }}" alt="" onerror="this.remove()">
                         @else
                             <span aria-hidden="true">{{ $card['icon'] ?? '♫' }}</span>
                         @endif
                     </div>
                     <strong>{{ $card['title'] }}</strong>
                     <span class="shelf-sub">{{ $card['sub'] }}</span>
+                    @if(auth()->user()?->role === 'admin' && ! empty($card['album']))
+                        <span class="album-tools">
+                            <span role="button" tabindex="0" class="album-tool" title="Edit album" aria-label="Edit album" onclick="event.preventDefault();event.stopPropagation();document.getElementById('album-dialog-{{ $card['album']['id'] }}').showModal()">✎</span>
+                            <span role="button" tabindex="0" class="album-tool" title="Delete album" aria-label="Delete album" onclick="event.preventDefault();event.stopPropagation();if(confirm('Delete this album? The songs stay in the library.'))document.getElementById('album-del-{{ $card['album']['id'] }}').requestSubmit()">✕</span>
+                        </span>
+                        @if(! empty($card['draft']))<span class="album-draft">Draft</span>@endif
+                    @endif
                 </a>
             @endforeach
         </div>
     </section>
 @endforeach
+
+@if(auth()->user()?->role === 'admin')
+    @php
+        $adminAlbums = collect($shelves ?? [])->flatMap(fn ($s) => $s['cards'])->filter(fn ($c) => ! empty($c['album']))->pluck('album')->values();
+    @endphp
+    @foreach(collect([null])->concat($adminAlbums) as $a)
+        <dialog class="queue-modal album-modal" id="{{ $a ? 'album-dialog-'.$a['id'] : 'album-dialog-new' }}" onclick="if(event.target===this)this.close()">
+            <div class="queue-modal-body">
+                <div class="queue-modal-head">
+                    <h2>{{ $a ? 'Edit album' : 'New album' }}</h2>
+                    <button type="button" class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">✕</button>
+                </div>
+                <form class="stack-form" method="post" action="{{ $a ? route('admin.albums.update', $a['id']) : route('admin.albums.store') }}" data-no-reopen data-album-form>
+                    @csrf
+                    @if($a) @method('PUT') @endif
+
+                    <div class="album-preview">
+                        <div class="shelf-art album-crimson">
+                            <span aria-hidden="true">♫</span>
+                            <img data-preview-img src="{{ $a['cover_url'] ?? '' }}" alt="" onerror="this.hidden=true" @if(empty($a['cover_url'])) hidden @endif>
+                        </div>
+                        <strong data-preview-name>{{ $a['name'] ?? 'New album' }}</strong>
+                        <span class="shelf-sub" data-preview-sub>{{ $a ? count($a['song_ids']) : 0 }} {{ ($a && count($a['song_ids']) === 1) ? 'song' : 'songs' }}</span>
+                    </div>
+
+                    <label>Album name<input name="name" value="{{ $a['name'] ?? '' }}" maxlength="80" required></label>
+                    <label>Description<input name="description" value="{{ $a['description'] ?? '' }}" maxlength="300" placeholder="Optional"></label>
+                    <div>
+                        <strong>Cover image</strong>
+                        <div class="cover-drop {{ ! empty($a['cover_url']) ? 'has-image' : '' }}" data-cover-drop role="button" tabindex="0">
+                            <input type="hidden" name="cover_url" value="{{ $a['cover_url'] ?? '' }}" data-cover-value>
+                            <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-cover-file>
+                            <span class="cover-drop-icon" aria-hidden="true">⇪</span>
+                            <span class="cover-drop-copy">
+                                <span data-cover-text>{{ ! empty($a['cover_url']) ? 'Cover set. Drop a new image to replace it.' : 'Drag & drop an image here' }}</span>
+                                <small>or click to browse · JPG, PNG or WEBP</small>
+                            </span>
+                            <button type="button" class="cover-remove" data-cover-remove @if(empty($a['cover_url'])) hidden @endif>Remove</button>
+                        </div>
+                    </div>
+                    <label>Order (lower shows first)<input name="sort_order" type="number" min="0" max="9999" value="{{ $a['sort_order'] ?? 0 }}"></label>
+
+                    <div>
+                        <strong>Songs</strong>
+                        <div class="album-songs">
+                            @foreach($adminSongs as $song)
+                                <label class="check-line">
+                                    <input type="checkbox" name="song_ids[]" value="{{ $song->id }}" @checked($a && in_array($song->id, $a['song_ids']))>
+                                    {{ $song->title }} <small>· {{ $song->artist }}</small>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <label class="check-line">
+                        <input type="checkbox" name="is_published" value="1" @checked($a ? $a['is_published'] : true)>
+                        Show this album on the library page
+                    </label>
+
+                    <div class="form-actions">
+                        <button class="button" type="submit">{{ $a ? 'Save album' : 'Create album' }}</button>
+                        <button class="button button-outline" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endforeach
+
+    @foreach($adminAlbums as $a)
+        <form id="album-del-{{ $a['id'] }}" method="post" action="{{ route('admin.albums.destroy', $a['id']) }}" hidden>@csrf @method('DELETE')</form>
+    @endforeach
+@endif
 
 <div class="content-grid @guest content-grid-single @endguest" id="song-library">
     <section class="library-section" aria-label="{{ $pageTitle }}">
