@@ -70,6 +70,22 @@ export const THEME = {
   },
 } as const;
 
+type ThemeShape = { [K in keyof typeof THEME]: { [P in keyof (typeof THEME)[K]]: string } };
+
+export const LIGHT_THEME: ThemeShape = {
+  bg: { main: '#F6F3F7', header: '#FFFFFF', surface: '#FFFFFF', elevated: '#FFFFFF', input: '#F3EFF5', overlay: 'rgba(40, 30, 50, 0.35)' },
+  brand: { primary: '#C6283D', accent: '#D8334A', hover: '#A81E32', soft: '#FDE8EC', softHover: '#FBD5DC', border: 'rgba(198, 40, 61, 0.45)', glow: 'rgba(198, 40, 61, 0.18)' },
+  text: { primary: '#1D1921', secondary: '#5B5463', muted: '#7B7484', onBrand: '#FFFFFF' },
+  border: { subtle: '#E6DFEA', default: '#D9D0DF', strong: '#C4B8CC' },
+  focus: { ring: '#C6283D', shadow: 'rgba(198, 40, 61, 0.2)' },
+  status: {
+    success: '#1E8A5A', successBg: '#E6F5ED', successBorder: '#B4DFC7', successText: '#17663F',
+    warning: '#9A6B00', warningBg: '#FFF4D6', warningBorder: '#ECD391',
+    error: '#C0334F', errorBg: '#FDEAEE', errorBorder: '#F1B9C3', errorText: '#9B2339',
+    danger: '#D63A3F', dangerHover: '#C42D32', dangerText: '#C42D32',
+  },
+};
+
 type User = { id: number; name: string; email: string; role: string };
 type Category = { id: number; name: string; slug: string };
 type LyricCue = { time_ms: number; text: string };
