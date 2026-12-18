@@ -207,8 +207,8 @@ export default function App() {
 
   const refresh = useCallback(async (activeToken = token) => {
     const [songResult, categoryResult] = await Promise.all([
-      apiRequest<ApiEnvelope<Song[]>>('/songs?per_page=50'),
-      apiRequest<ApiEnvelope<Category[]>>('/categories'),
+      apiRequest<ApiEnvelope<Song[]>>('/songs?per_page=50', activeToken),
+      apiRequest<ApiEnvelope<Category[]>>('/categories', activeToken),
     ]);
     setSongs(songResult.data);
     setCategories(categoryResult.data);
