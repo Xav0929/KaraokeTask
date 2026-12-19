@@ -165,6 +165,55 @@
         }
     }
 
+    /* ---------- draggable mini video ---------- */
+    (() => {
+        const box = $('gp-video');
+        if (!box) return;
+        const handle = document.createElement('div');
+        handle.className = 'gp-drag';
+        handle.title = 'Drag to move. Click to play or pause.';
+        box.appendChild(handle);
+        const KEY = 'gpVideoPos2';
+        const place = (x, y) => {
+            const w = box.offsetWidth || 220, h = box.offsetHeight || 124;
+            x = Math.min(Math.max(12, x), Math.max(12, document.documentElement.clientWidth - w - 12));
+            const bar = document.querySelector('.gp-bar'); y = Math.min(Math.max(12, y), Math.max(12, innerHeight - (bar ? bar.offsetHeight : 66) - h - 14));
+            box.style.left = x + 'px'; box.style.top = y + 'px';
+            box.style.right = 'auto'; box.style.bottom = 'auto';
+        };
+        try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) place(p.x, p.y); } catch (e) {}
+        let sx = 0, sy = 0, ox = 0, oy = 0, moved = false, active = false;
+        handle.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            const r = box.getBoundingClientRect();
+            sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+            moved = false; active = true;
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add('is-drag');
+        });
+        handle.addEventListener('pointermove', (e) => {
+            if (!active) return;
+            const dx = e.clientX - sx, dy = e.clientY - sy;
+            if (!moved && Math.hypot(dx, dy) < 5) return;
+            moved = true;
+            place(ox + dx, oy + dy);
+        });
+        handle.addEventListener('pointerup', () => {
+            if (!active) return;
+            active = false;
+            handle.classList.remove('is-drag');
+            if (moved) {
+                const r = box.getBoundingClientRect();
+                try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top })); } catch (e) {}
+            } else if (api.playing()) api.pause(); else api.play();
+        });
+        handle.addEventListener('pointercancel', () => { active = false; handle.classList.remove('is-drag'); });
+        new MutationObserver(() => { if (gp.classList.contains('gp--mini') && box.style.left) { const r = box.getBoundingClientRect(); place(r.left, r.top); } }).observe(gp, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', () => {
+            if (box.style.left && gp.classList.contains('gp--mini')) { const r = box.getBoundingClientRect(); place(r.left, r.top); }
+        });
+    })();
+
     /* ---------- controls ---------- */
     el.audio.addEventListener('play', record);
     el.audio.addEventListener('ended', () => advance(true));
@@ -174,12 +223,12 @@
     el.seek.addEventListener('pointerup', () => { state.seeking = false; });
     el.seek.addEventListener('input', () => api.seek((el.seek.value / 1000) * api.duration()));
     el.vol.addEventListener('input', () => api.volume(Number(el.vol.value)));
-    el.expand.addEventListener('click', () => setMode('full'));
+    el.expand.addEventListener('click', () => setMode(gp.classList.contains('gp--full') ? 'mini' : 'full'));
     el.info.addEventListener('click', () => setMode('full'));
     el.minimize.addEventListener('click', () => setMode('mini'));
     el.full.addEventListener('click', () => {
         if (document.fullscreenElement) document.exitFullscreen();
-        else gp.requestFullscreen?.();
+        else { setMode('full'); gp.requestFullscreen?.(); }
     });
     el.close.addEventListener('click', () => {
         announce(null);
@@ -285,9 +334,11 @@
         const dur = api.duration();
         syncLyrics(cur);
         if (!state.seeking) el.seek.value = dur ? (cur / dur) * 1000 : 0;
+        el.seek.style.setProperty('--p', (el.seek.value / 10) + '%');
+        el.vol.style.setProperty('--p', el.vol.value + '%');
         el.time.textContent = fmt(cur);
         el.dur.textContent = fmt(dur);
-        el.play.textContent = api.playing() ? '❚❚' : '▶';
+        { const pl = api.playing(); if (el.play.dataset.s !== String(pl)) { el.play.dataset.s = String(pl); el.play.innerHTML = '<svg class="ic ic-fill"><use href="#i-' + (pl ? 'pause' : 'play') + '"/></svg>'; } }
     }, 250);
 
     /* ---------- soft navigation (keeps the music alive) ---------- */

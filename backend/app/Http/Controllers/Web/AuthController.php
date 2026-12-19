@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -55,6 +56,18 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $pending = User::where('email', $data['email'])->first();
+        if ($pending && $pending->is_active && $pending->two_factor_confirmed_at && Hash::check($data['password'], $pending->password)) {
+            $request->session()->put([
+                'two_factor.id' => $pending->id,
+                'two_factor.at' => now()->timestamp,
+                'two_factor.remember' => $request->boolean('remember'),
+                'two_factor.tries' => 0,
+            ]);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         if (! Auth::attempt($data, $request->boolean('remember')) || ! $request->user()->is_active) {
             Auth::logout();
             throw ValidationException::withMessages(['email' => 'The provided credentials are incorrect.']);
@@ -82,6 +95,31 @@ class AuthController extends Controller
     public function account(): View
     {
         return view('account');
+    }
+
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['avatar' => ['required', 'string', 'max:400000']]);
+
+        $bin = null;
+        if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $data['avatar'], $m)) {
+            $bin = base64_decode($m[1], true);
+        }
+        $info = $bin ? @getimagesizefromstring($bin) : false;
+        if (! $info || $info[2] !== IMAGETYPE_JPEG) {
+            throw ValidationException::withMessages(['avatar' => 'Please choose a JPG, PNG or WEBP image.']);
+        }
+
+        $request->user()->forceFill(['avatar_url' => $data['avatar']])->save();
+
+        return back()->with('status', 'Profile photo updated.');
+    }
+
+    public function removeAvatar(Request $request): RedirectResponse
+    {
+        $request->user()->forceFill(['avatar_url' => null])->save();
+
+        return back()->with('status', 'Profile photo removed.');
     }
 
     public function updateAccount(Request $request): RedirectResponse

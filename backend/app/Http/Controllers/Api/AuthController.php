@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Support\TwoFactor;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -43,6 +44,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email', 'max:254'],
             'password' => ['required', 'string'],
+            'code' => ['sometimes', 'nullable', 'string', 'max:32'],
             'device_name' => ['sometimes', 'string', 'max:100'],
         ]);
 
@@ -50,6 +52,16 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
+        }
+
+        if ($user->is_active && $user->two_factor_confirmed_at) {
+            $code = trim((string) $request->input('code', ''));
+            if ($code === '') {
+                return response()->json(['message' => 'Enter the 6-digit code from your authenticator app.', 'two_factor_required' => true], 428);
+            }
+            if (! TwoFactor::verify($user, $code)) {
+                throw ValidationException::withMessages(['code' => ['That code is not correct.']]);
+            }
         }
 
         if (! $user->is_active) {

@@ -36,6 +36,68 @@
     .topbar-actions .search-box { min-width: 0; }
     html[data-theme="light"] .theme-toggle-top, html[data-theme="light"] .theme-toggle-float { background: #fff; box-shadow: 0 6px 20px rgba(60,30,70,.14); }
 
+    .profile-avatar { overflow: hidden; }
+    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+
+    .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+    .theme-toggle .ic { width: 20px; height: 20px; }
+    .acct-icon .ic { width: 20px; height: 20px; }
+    .acct-avatar-edit .ic { width: 15px; height: 15px; }
+    .acct-theme-btn .ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+
+    /* ---------- full-screen video (songs without lyrics) ---------- */
+    .gp--full .gp-video { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 76px !important; width: 100% !important; height: auto !important; transform: none !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #000; overflow: hidden; z-index: 50; }
+    .gp--full .gp-video iframe { width: 100% !important; height: 100% !important; }
+    .gp--full .gp-minimize, .gp--full .gp-credit { z-index: 8; }
+    .gp--full .gp-credit { bottom: 90px; }
+
+    .gp--full .gp-minimize { display: none !important; }
+    .gp--full #gp-expand { transform: rotate(180deg); }
+
+    .gp--full .gp-video { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 66px !important; width: auto !important; height: auto !important; background: #000 !important; overflow: hidden !important; }
+
+    html:has(.gp--full), html:has(.gp--full) body { overflow: hidden !important; }
+    .gp--full .gp-video { position: fixed !important; inset: 0 0 66px 0 !important; width: auto !important; height: auto !important; min-height: 0 !important; max-width: none !important; max-height: none !important; padding: 0 !important; margin: 0 !important; aspect-ratio: auto !important; transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #000 !important; overflow: hidden !important; z-index: 50 !important; }
+    .gp--full .gp-video > *, .gp--full #gp-yt { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; transform: none !important; border: 0 !important; }
+
+    /* ---------- player bar ---------- */
+    .gp-bar .ic { width: 18px; height: 18px; }
+    .gp-bar .ic-fill { fill: currentColor; stroke-width: 1.2; }
+    html:not([data-theme="light"]) .gp-bar { background: rgba(14,12,20,.86); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid rgba(255,255,255,.08); box-shadow: 0 -12px 40px rgba(0,0,0,.45); }
+    html[data-theme="light"] .gp-bar { background: rgba(255,255,255,.9); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid var(--border-subtle); box-shadow: 0 -12px 40px rgba(60,30,70,.12); }
+    .gp-bar { padding: 10px 22px; }
+    .gp-art { border-radius: 12px; box-shadow: 0 6px 18px rgba(220,10,45,.4); }
+    .gp-art .ic { width: 20px; height: 20px; color: #fff; }
+    .gp-text strong { font-weight: 700; }
+    .gp-bar #gp-next-btn, .gp-bar #gp-full, .gp-bar #gp-expand, .gp-bar #gp-close { display: grid; place-items: center; width: 40px; height: 40px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); color: var(--text-primary); transition: background .2s, border-color .2s, color .2s, transform .15s; }
+    .gp-bar #gp-next-btn:hover, .gp-bar #gp-full:hover, .gp-bar #gp-expand:hover { background: rgba(255,77,106,.16); border-color: rgba(255,77,106,.5); color: #ff4d6a; transform: translateY(-1px); }
+    .gp-bar #gp-close:hover { background: #dc0a2d; border-color: #dc0a2d; color: #fff; transform: translateY(-1px); }
+    html[data-theme="light"] .gp-bar #gp-next-btn, html[data-theme="light"] .gp-bar #gp-full, html[data-theme="light"] .gp-bar #gp-expand, html[data-theme="light"] .gp-bar #gp-close { background: #f3eef7; border-color: var(--border-subtle); }
+    .gp-bar #gp-play { display: grid; place-items: center; width: 44px; height: 44px; background: linear-gradient(135deg, #ff4d6a, #dc0a2d); border: 0; color: #fff; box-shadow: 0 8px 20px rgba(220,10,45,.45); transition: transform .15s, box-shadow .2s; }
+    .gp-bar #gp-play .ic { width: 20px; height: 20px; }
+    .gp-bar #gp-play:hover { background: linear-gradient(135deg, #ff6b84, #e8112f); color: #fff; transform: scale(1.07); box-shadow: 0 10px 26px rgba(220,10,45,.6); }
+    .gp-bar #gp-play:active { transform: scale(.96); }
+    .gp-progress { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .gp-bar input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; --p: 0%; }
+    .gp-bar input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 999px; background: linear-gradient(90deg, #ff4d6a, #dc0a2d) left center / var(--p) 100% no-repeat, rgba(255,255,255,.16); }
+    .gp-bar input[type="range"]::-moz-range-track { height: 5px; border-radius: 999px; background: linear-gradient(90deg, #ff4d6a, #dc0a2d) left center / var(--p) 100% no-repeat, rgba(255,255,255,.16); }
+    html[data-theme="light"] .gp-bar input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, #ff4d6a, #dc0a2d) left center / var(--p) 100% no-repeat, rgba(40,20,50,.14); }
+    html[data-theme="light"] .gp-bar input[type="range"]::-moz-range-track { background: linear-gradient(90deg, #ff4d6a, #dc0a2d) left center / var(--p) 100% no-repeat, rgba(40,20,50,.14); }
+    .gp-bar input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -4px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); transform: scale(0); transition: transform .15s; }
+    .gp-bar input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); transform: scale(0); transition: transform .15s; }
+    .gp-bar input[type="range"]:hover::-webkit-slider-thumb, .gp-bar input[type="range"]:active::-webkit-slider-thumb { transform: scale(1); }
+    .gp-bar input[type="range"]:hover::-moz-range-thumb, .gp-bar input[type="range"]:active::-moz-range-thumb { transform: scale(1); }
+    .gp--full #gp-expand { transform: rotate(180deg); }
+    .gp--full #gp-expand:hover { transform: rotate(180deg) translateY(1px); }
+
+    /* ---------- draggable mini video ---------- */
+    .gp-drag { display: none; position: absolute; inset: 0; z-index: 3; cursor: grab; touch-action: none; }
+    .gp--mini .gp-drag { display: block; }
+    .gp-drag.is-drag { cursor: grabbing; }
+    .gp--mini .gp-video { width: 220px; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 14px 38px rgba(0,0,0,.55); }
+    .gp--mini .gp-video::after { content: ""; position: absolute; top: 8px; left: 50%; width: 38px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.6); transform: translateX(-50%); opacity: 0; transition: opacity .2s; z-index: 4; pointer-events: none; }
+    .gp--mini .gp-video:hover::after { opacity: 1; }
+
     /* ---------- layout ---------- */
     .main-panel { display: flex; flex-direction: row; align-items: stretch; min-width: 0; }
     .center-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -209,6 +271,31 @@
     .shelf-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .shelf-card strong { display: block; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .shelf-sub { display: block; margin-top: 2px; font-size: 11.5px; color: #9a9aa6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* ===== Light mode: login / register ===== */
+    html[data-theme="light"] .auth-stage-title, html[data-theme="light"] .auth-stage-copy { color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+    html[data-theme="light"] .auth-stage-copy { color: rgba(255,255,255,.85); }
+    html[data-theme="light"] .auth-stage .brand-name { color: #fff; }
+    html[data-theme="light"] .auth-panel { background: radial-gradient(700px 420px at 100% 0%, rgba(255,143,163,.18), transparent 60%), radial-gradient(600px 380px at 0% 100%, rgba(167,139,250,.14), transparent 60%), linear-gradient(180deg, #fff, #faf6fb); }
+    html[data-theme="light"] .auth-form-wrap h1 { color: #1d1921; letter-spacing: -.02em; }
+    html[data-theme="light"] .auth-form-intro { color: var(--text-secondary); }
+    html[data-theme="light"] .auth-form-wrap .form-input,
+    html[data-theme="light"] .auth-form .form-input { background: #fff; border: 1px solid var(--border-default); border-radius: 12px; color: #1d1921; box-shadow: 0 1px 2px rgba(40,20,50,.05); transition: border-color .2s, box-shadow .2s; }
+    html[data-theme="light"] .auth-form-wrap .form-input:focus,
+    html[data-theme="light"] .auth-form .form-input:focus { border-color: rgba(198,40,61,.65); box-shadow: 0 0 0 4px rgba(198,40,61,.13); outline: none; }
+    html[data-theme="light"] .auth-form input:-webkit-autofill,
+    html[data-theme="light"] .auth-form input:-webkit-autofill:hover,
+    html[data-theme="light"] .auth-form input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #fff inset !important; -webkit-text-fill-color: #1d1921 !important; caret-color: #1d1921; border: 1px solid var(--border-default); }
+    html[data-theme="light"] .auth-submit { background: linear-gradient(135deg, #ff4d6a, #dc0a2d); color: #fff; border-radius: 12px; box-shadow: 0 10px 24px rgba(220,10,45,.3); transition: transform .15s, box-shadow .2s; }
+    html[data-theme="light"] .auth-submit:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(220,10,45,.38); }
+    html[data-theme="light"] .auth-footer { border-top-color: var(--border-subtle); color: var(--text-muted); }
+    html[data-theme="light"] .auth-footer a { color: #c6283d; font-weight: 700; }
+    html[data-theme="light"] .auth-back-link { color: var(--text-secondary); }
+    html[data-theme="light"] .auth-back-link:hover { color: #c6283d; }
+    html[data-theme="light"] .auth-message-error { background: #fff1f3; border: 1px solid rgba(198,40,61,.35); color: #b3203a; border-radius: 12px; }
+    html[data-theme="light"] .theme-toggle-float { right: 24px; bottom: 24px; }
+
+    html[data-theme="light"] .auth-panel { background: #fff; }
+
     /* ===== Light mode polish ===== */
     html[data-theme="light"] body,
     html[data-theme="light"] .app-shell,
@@ -401,9 +488,34 @@ document.addEventListener('change', function (e) {
 });
 </script>
 </head>
-<body class="{{ request()->routeIs('login', 'register') ? 'auth-page' : 'app-page' }}">
+<body class="{{ request()->routeIs('login', 'register', 'two-factor.challenge') ? 'auth-page' : 'app-page' }}">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></symbol>
+<symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="i-chevup" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+</defs></svg>
 <div class="app-shell">
-    @unless(request()->routeIs('login', 'register'))
+    @unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
         @php $isAdminUser = auth()->check() && auth()->user()->role === 'admin'; @endphp
         <aside class="sidebar" id="app-sidebar" aria-label="Sidebar navigation">
             <div class="sidebar-header">
@@ -416,20 +528,20 @@ document.addEventListener('change', function (e) {
             <div class="sidebar-label">Library</div>
             <nav class="primary-nav" aria-label="Main navigation">
                 @if($isAdminUser)
-                    <a class="nav-item {{ request()->routeIs('admin.dashboard') ? 'nav-active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="nav-symbol" aria-hidden="true">◇</span><span>Admin dashboard</span></a>
+                    <a class="nav-item {{ request()->routeIs('admin.dashboard') ? 'nav-active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-dash"/></svg></span><span>Admin dashboard</span></a>
                 @endif
-                <a class="nav-item {{ request()->routeIs('home') && request('view', 'discover') === 'discover' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'discover']) }}"><span class="nav-symbol" aria-hidden="true">⌕</span><span>Discover</span></a>
-                @unless($isAdminUser)<a class="nav-item {{ request('view') === 'popular' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'popular']) }}"><span class="nav-symbol" aria-hidden="true">↗</span><span>Popular</span></a>
-                <a class="nav-item {{ request('view') === 'recently-added' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recently-added']) }}"><span class="nav-symbol" aria-hidden="true">✦</span><span>Recently added</span></a>@endunless
+                <a class="nav-item {{ request()->routeIs('home') && request('view', 'discover') === 'discover' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'discover']) }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-compass"/></svg></span><span>Discover</span></a>
+                @unless($isAdminUser)<a class="nav-item {{ request('view') === 'popular' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'popular']) }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-trend"/></svg></span><span>Popular</span></a>
+                <a class="nav-item {{ request('view') === 'recently-added' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recently-added']) }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-sparkles"/></svg></span><span>Recently added</span></a>@endunless
                 @auth
 
-                    @unless($isAdminUser)<a class="nav-item {{ request('view') === 'favorites' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'favorites']) }}"><span class="nav-symbol" aria-hidden="true">♡</span><span>Favorites</span></a>
-                    <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true">◷</span><span>Recently played</span></a>@endunless
+                    @unless($isAdminUser)<a class="nav-item {{ request('view') === 'favorites' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'favorites']) }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-heart"/></svg></span><span>Favorites</span></a>
+                    <a class="nav-item {{ request('view') === 'recent' ? 'nav-active' : '' }}" href="{{ route('home', ['view' => 'recent']) }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-clock"/></svg></span><span>Recently played</span></a>@endunless
                     @if($isAdminUser)
-                        <a class="nav-item {{ request()->routeIs('admin.index') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true">⚙</span><span>Library control</span></a>
+                        <a class="nav-item {{ request()->routeIs('admin.index') ? 'nav-active' : '' }}" href="{{ route('admin.index') }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-sliders"/></svg></span><span>Library control</span></a>
                     
                     @endif
-                    <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true">○</span><span>Account settings</span></a>
+                    <a class="nav-item {{ request()->routeIs('account') ? 'nav-active' : '' }}" href="{{ route('account') }}"><span class="nav-symbol" aria-hidden="true"><svg class="ic"><use href="#i-user"/></svg></span><span>Account settings</span></a>
 
                 @endauth
             </nav>
@@ -459,14 +571,14 @@ document.addEventListener('change', function (e) {
             <div class="sidebar-spacer"></div>
             @auth
                 <div class="profile-row">
-                    <div class="profile-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
+                    <div class="profile-avatar" aria-hidden="true">@if(auth()->user()->avatar_url)<img src="{{ auth()->user()->avatar_url }}" alt="">@else{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}@endif</div>
                     <div class="profile-copy">
                         <a href="{{ route('account') }}"><strong>{{ auth()->user()->name }}</strong><span>Account settings</span></a>
                     </div>
                     
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
-                        <button class="icon-button" type="submit" aria-label="Sign out" title="Sign out">↗</button>
+                        <button class="icon-button" type="submit" aria-label="Sign out" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button>
                     </form>
                 </div>
             @endauth
@@ -476,7 +588,7 @@ document.addEventListener('change', function (e) {
 
     <section class="main-panel">
     <div class="center-col">
-        @unless(request()->routeIs('login', 'register'))
+        @unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
             @hasSection('upnext')<div class="upnext-bar">@yield('upnext')</div>@endif
             <header class="topbar">
                 <!-- <div class="topbar-start">
@@ -500,11 +612,11 @@ document.addEventListener('change', function (e) {
                             <input type="hidden" name="category" value="{{ request('category') }}">
                         @endif
                         <label class="sr-only" for="global-song-search">Search songs or artists</label>
-                        <span aria-hidden="true">⌕</span>
+                        <span aria-hidden="true"><svg class="ic"><use href="#i-search"/></svg></span>
                         <input id="global-song-search" name="q" type="search" value="{{ request('q') }}" placeholder="Search songs or artists">
                         <button type="submit">Search</button>
                     </form>
-                    <button class="icon-button theme-toggle theme-toggle-top" type="button" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch theme"><span class="ti-sun" aria-hidden="true">☀</span><span class="ti-moon" aria-hidden="true">☾</span></button>
+                    <button class="icon-button theme-toggle theme-toggle-top" type="button" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch theme"><span class="ti-sun" aria-hidden="true"><svg class="ic"><use href="#i-sun"/></svg></span><span class="ti-moon" aria-hidden="true"><svg class="ic"><use href="#i-moon"/></svg></span></button>
                     @guest
                         <div class="auth-entry-links">
                             <a href="{{ route('login') }}">Sign in</a>
@@ -514,8 +626,8 @@ document.addEventListener('change', function (e) {
                 </div>
             </header>
         @endunless
-        <main class="{{ request()->routeIs('login', 'register') ? 'auth-page-main' : 'page-wrap' }}">
-            @unless(request()->routeIs('login', 'register'))
+        <main class="{{ request()->routeIs('login', 'register', 'two-factor.challenge') ? 'auth-page-main' : 'page-wrap' }}">
+            @unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
                 @if (session('status'))
                     <div class="notice" role="status">{{ session('status') }}</div>
                 @endif
@@ -528,7 +640,7 @@ document.addEventListener('change', function (e) {
             @endunless
             @yield('content')
         </main>
-        @unless(request()->routeIs('login', 'register'))
+        @unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
             <footer class="site-footer">
                 <span>Awitify</span>
                 <span>Licensed and verified karaoke library</span>
@@ -540,7 +652,7 @@ document.addEventListener('change', function (e) {
     @endif
 </section>
 </div>
-@unless(request()->routeIs('login', 'register'))
+@unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
     <div class="gp gp--hidden" id="gp" data-kind="none" data-songs-url="{{ url('/songs') }}" data-next-url="{{ route('queue.next') }}" aria-label="Music player">
         <div class="gp-stage" id="gp-stage">
             <button type="button" class="gp-minimize" id="gp-minimize" aria-label="Minimize player">⌄</button>
@@ -555,12 +667,12 @@ document.addEventListener('change', function (e) {
         <audio id="gp-audio" preload="metadata"></audio>
         <div class="gp-bar">
             <button type="button" class="gp-info" id="gp-info" aria-label="Open player">
-                <span class="gp-art" aria-hidden="true">♫</span>
+                <span class="gp-art" aria-hidden="true"><svg class="ic"><use href="#i-music"/></svg></span>
                 <span class="gp-text"><strong id="gp-title"></strong><small id="gp-artist"></small></span>
             </button>
             <div class="gp-controls">
-                <button type="button" id="gp-play" aria-label="Play or pause">▶</button>
-                <button type="button" id="gp-next-btn" aria-label="Next song">⏭</button>
+                <button type="button" id="gp-play" aria-label="Play or pause"><svg class="ic ic-fill"><use href="#i-play"/></svg></button>
+                <button type="button" id="gp-next-btn" aria-label="Next song"><svg class="ic ic-fill"><use href="#i-skip"/></svg></button>
             </div>
             <div class="gp-progress">
                 <span id="gp-time">0:00</span>
@@ -568,19 +680,19 @@ document.addEventListener('change', function (e) {
                 <span id="gp-dur">0:00</span>
             </div>
             <input type="range" id="gp-vol" min="0" max="100" value="80" aria-label="Volume">
-            <button type="button" id="gp-full" aria-label="Fullscreen">⛶</button>
-            <button type="button" id="gp-expand" aria-label="Expand player">⌃</button>
-            <button type="button" id="gp-close" aria-label="Close player">✕</button>
+            <button type="button" id="gp-full" aria-label="Fullscreen"><svg class="ic"><use href="#i-maximize"/></svg></button>
+            <button type="button" id="gp-expand" aria-label="Expand player"><svg class="ic"><use href="#i-chevup"/></svg></button>
+            <button type="button" id="gp-close" aria-label="Close player"><svg class="ic"><use href="#i-x"/></svg></button>
         </div>
     </div>
 @endunless
 <script src="{{ asset('js/app.js') }}" defer></script>
-@unless(request()->routeIs('login', 'register'))
+@unless(request()->routeIs('login', 'register', 'two-factor.challenge'))
     <script src="{{ asset('js/nav.js') }}" defer></script>
     <script src="{{ asset('js/gp.js') }}" defer></script>
 @endunless
-@if(request()->routeIs('login', 'register'))
-    <button class="icon-button theme-toggle theme-toggle-float" type="button" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch theme"><span class="ti-sun" aria-hidden="true">☀</span><span class="ti-moon" aria-hidden="true">☾</span></button>
+@if(request()->routeIs('login', 'register', 'two-factor.challenge'))
+    <button class="icon-button theme-toggle theme-toggle-float" type="button" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch theme"><span class="ti-sun" aria-hidden="true"><svg class="ic"><use href="#i-sun"/></svg></span><span class="ti-moon" aria-hidden="true"><svg class="ic"><use href="#i-moon"/></svg></span></button>
 @endif
 @stack('scripts')
 </body>

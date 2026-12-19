@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\LobbyController;
 use App\Http\Controllers\Web\PlaylistDetailsController;
 use App\Http\Controllers\Web\SongDurationController;
 use App\Http\Controllers\Web\SongPayloadController;
+use App\Http\Controllers\Web\TwoFactorController;
 use App\Http\Controllers\Web\QueueAdvanceController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -22,6 +23,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::get('/register', [AuthController::class, 'registerForm'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::get('/two-factor', [TwoFactorController::class, 'challengeForm'])->name('two-factor.challenge');
+    Route::post('/two-factor', [TwoFactorController::class, 'challenge'])->middleware('throttle:10,1')->name('two-factor.verify');
 });
 
 Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:240,1'])->group(function () {
@@ -31,6 +34,12 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:240,1'])->group(
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/account', [AuthController::class, 'account'])->name('account');
     Route::put('/account', [AuthController::class, 'updateAccount'])->name('account.update');
+    Route::post('/account/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:10,1')->name('account.avatar');
+    Route::delete('/account/avatar', [AuthController::class, 'removeAvatar'])->name('account.avatar.remove');
+    Route::post('/account/two-factor', [TwoFactorController::class, 'enable'])->middleware('throttle:6,1')->name('two-factor.enable');
+    Route::post('/account/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+    Route::post('/account/two-factor/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('throttle:6,1')->name('two-factor.recovery');
+    Route::post('/account/two-factor/disable', [TwoFactorController::class, 'disable'])->middleware('throttle:6,1')->name('two-factor.disable');
 
     Route::post('/songs/{song}/play', [LibraryController::class, 'play'])->middleware('throttle:60,1')->name('songs.play');
     Route::post('/now-playing/ping', NowPlayingController::class)->name('nowplaying.ping');
