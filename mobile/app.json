@@ -1,5 +1,6 @@
 {
   "expo": {
+    "splash": { "image": "./assets/splash.png", "resizeMode": "cover", "backgroundColor": "#0d0b11" },
     "name": "Awitify",
     "slug": "singalong-karaoke",
     "scheme": "singalong",

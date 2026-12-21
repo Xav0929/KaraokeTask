@@ -487,6 +487,66 @@ document.addEventListener('change', function (e) {
     r.readAsDataURL(f);
 });
 </script>
+<style>
+    .tt { position: fixed; z-index: 9999; max-width: 240px; padding: 6px 10px; border-radius: 8px; background: #0c0a10; color: #fff; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 8px 24px rgba(0,0,0,.45); font-size: 12px; font-weight: 600; line-height: 1.3; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+    .tt.on { opacity: 1; transform: none; }
+    .tt.below { transform: translateY(-4px); }
+    .tt.below.on { transform: none; }
+</style>
+<script>
+(function () {
+    var tip, timer, cur;
+    var SEL = 'button, a, summary, input[type="range"], [data-tip], .gp-drag';
+    function label(el) {
+        return (el.getAttribute('data-tip') || el.getAttribute('data-title') || el.getAttribute('title') || el.getAttribute('aria-label') || '').trim();
+    }
+    function iconOnly(el) {
+        return el.hasAttribute('data-tip') || el.textContent.replace(/\s+/g, '').length <= 2;
+    }
+    function hide() {
+        clearTimeout(timer);
+        if (tip) tip.classList.remove('on');
+        cur = null;
+    }
+    function show(el) {
+        var text = label(el);
+        if (!text) return;
+        if (el.hasAttribute('title')) { el.setAttribute('data-title', el.getAttribute('title')); el.removeAttribute('title'); }
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.className = 'tt';
+            tip.setAttribute('role', 'tooltip');
+            document.body.appendChild(tip);
+        }
+        tip.textContent = text;
+        var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+        var x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, document.documentElement.clientWidth - w - 8));
+        var y = r.top - h - 10, below = y < 8;
+        if (below) y = r.bottom + 10;
+        tip.style.left = x + 'px';
+        tip.style.top = y + 'px';
+        tip.classList.toggle('below', below);
+        tip.classList.add('on');
+    }
+    document.addEventListener('pointerover', function (e) {
+        if (e.pointerType === 'touch') return;
+        var el = e.target.closest ? e.target.closest(SEL) : null;
+        if (el === cur) return;
+        hide();
+        if (!el || !iconOnly(el)) return;
+        cur = el;
+        timer = setTimeout(function () { show(el); }, 350);
+    });
+    document.addEventListener('focusin', function (e) {
+        var el = e.target.closest ? e.target.closest(SEL) : null;
+        if (el && iconOnly(el) && el.matches(':focus-visible')) { hide(); cur = el; show(el); }
+    });
+    document.addEventListener('focusout', hide);
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('scroll', hide, true);
+    document.documentElement.addEventListener('mouseleave', hide);
+})();
+</script>
 </head>
 <body class="{{ request()->routeIs('login', 'register', 'two-factor.challenge') ? 'auth-page' : 'app-page' }}">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

@@ -1,3 +1,4 @@
+import SplashOverlay from './SplashOverlay';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -5,19 +6,24 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
+  Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useColorScheme,
 } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000/api').replace(/\/$/, '');
 const TOKEN_KEY = 'singalong.api-token';
+const THEME_KEY = 'awitify.theme';
 
 export const THEME = {
   bg: {
@@ -72,21 +78,28 @@ export const THEME = {
 
 type ThemeShape = { [K in keyof typeof THEME]: { [P in keyof (typeof THEME)[K]]: string } };
 
+const DARK_THEME: ThemeShape = THEME;
+
 export const LIGHT_THEME: ThemeShape = {
-  bg: { main: '#F6F3F7', header: '#FFFFFF', surface: '#FFFFFF', elevated: '#FFFFFF', input: '#F3EFF5', overlay: 'rgba(40, 30, 50, 0.35)' },
+  bg: { main: '#F6F3F7', header: '#FFFFFF', surface: '#FFFFFF', elevated: '#F1EDF3', input: '#F3EFF5', overlay: 'rgba(40, 30, 50, 0.35)' },
   brand: { primary: '#C6283D', accent: '#D8334A', hover: '#A81E32', soft: '#FDE8EC', softHover: '#FBD5DC', border: 'rgba(198, 40, 61, 0.45)', glow: 'rgba(198, 40, 61, 0.18)' },
   text: { primary: '#1D1921', secondary: '#5B5463', muted: '#7B7484', onBrand: '#FFFFFF' },
   border: { subtle: '#E6DFEA', default: '#D9D0DF', strong: '#C4B8CC' },
   focus: { ring: '#C6283D', shadow: 'rgba(198, 40, 61, 0.2)' },
   status: {
     success: '#1E8A5A', successBg: '#E6F5ED', successBorder: '#B4DFC7', successText: '#17663F',
-    warning: '#9A6B00', warningBg: '#FFF4D6', warningBorder: '#ECD391',
-    error: '#C0334F', errorBg: '#FDEAEE', errorBorder: '#F1B9C3', errorText: '#9B2339',
+    warning: '#9A6B00', warningBg: '#FFF4D6', warningBorder: '#ECD391', error: '#C0334F',
+    errorBg: '#FDEAEE', errorBorder: '#F1B9C3', errorText: '#9B2339',
     danger: '#D63A3F', dangerHover: '#C42D32', dangerText: '#C42D32',
   },
 };
 
-type User = { id: number; name: string; email: string; role: string };
+type ThemeMode = 'system' | 'light' | 'dark';
+
+const COVER_TONES = ['#B8705F', '#C93F55', '#B98543', '#4F7C99', '#B96F8E', '#5E9174', '#D07766', '#B49A45'];
+const MAIN_TABS = ['Discover', 'For you', 'Favorites', 'Recently played', 'Recently added', 'Playlists', 'Queue', 'Lobby'];
+
+type User = { id: number; name: string; email: string; role: string; two_factor_enabled?: boolean };
 type Category = { id: number; name: string; slug: string };
 type LyricCue = { time_ms: number; text: string };
 type Song = {
@@ -104,6 +117,18 @@ type Playlist = { id: number; name: string; songs_count?: number };
 type QueueEntry = { id: number; position: number; song: Song };
 type Activity = { played_at: string; song: Song };
 type ApiEnvelope<T> = { data: T };
+type LobbyMember = { id: number; name: string; is_host: boolean };
+type LobbyItem = { id: number; position: number; song: { id: number; title: string; artist: string }; added_by: string | null };
+type Lobby = {
+  id: number;
+  name: string;
+  code: string;
+  is_host: boolean;
+  members: LobbyMember[];
+  queue: LobbyItem[];
+  now_playing: { song_id: number; paused: boolean } | null;
+};
+type ShelfCard = { key: string; title: string; sub: string; glyph: string; color: string; onPress: () => void };
 
 class ApiRequestError extends Error {
   constructor(message: string, readonly status: number) {
@@ -187,7 +212,13 @@ function formatDuration(seconds?: number | null): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export default function App() {
+function AppMain() {
+  const systemScheme = useColorScheme();
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const isDark = themeMode === 'system' ? systemScheme !== 'light' : themeMode === 'dark';
+  const theme = isDark ? DARK_THEME : LIGHT_THEME;
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -211,11 +242,24 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [name, setName] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
+  const [playlistsOpen, setPlaylistsOpen] = useState(true);
+  const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
+  const [tfaPassword, setTfaPassword] = useState('');
+  const [tfaCode, setTfaCode] = useState('');
+  const [tfaSetup, setTfaSetup] = useState<{ secret: string; url: string } | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [lobby, setLobby] = useState<Lobby | null>(null);
+  const [lobbyCode, setLobbyCode] = useState('');
+  const [lobbyMessage, setLobbyMessage] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const playerRef = useRef<WebView<{}>>(null);
@@ -261,6 +305,14 @@ export default function App() {
   refreshRef.current = refresh;
 
   useEffect(() => {
+    SecureStore.getItemAsync(THEME_KEY)
+      .then((saved) => {
+        if (saved === 'light' || saved === 'dark' || saved === 'system') setThemeMode(saved);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     let active = true;
     async function initialize() {
       let savedToken: string | null = null;
@@ -302,28 +354,92 @@ export default function App() {
     return () => { active = false; };
   }, [selectedPlaylistId, token]);
 
+  const loadLobby = useCallback(async () => {
+    if (!token) return;
+    try {
+      const result = await apiRequest<{ lobby: Lobby | null; kicked: string | null }>('/lobby', token);
+      setLobby(result.lobby);
+      if (result.kicked) setLobbyMessage(`You were removed from ${result.kicked}.`);
+    } catch {
+      // The next refresh will try again.
+    }
+  }, [token]);
+
+  const inRoom = lobby !== null;
+  const pollLobby = activeTab === 'Lobby' || (activeTab === 'Discover' && inRoom);
+
+  useEffect(() => {
+    if (!token) {
+      setLobby(null);
+      return;
+    }
+    loadLobby();
+    if (!pollLobby) return;
+    const timer = setInterval(loadLobby, 5000);
+    return () => clearInterval(timer);
+  }, [token, pollLobby, loadLobby]);
+
+  const recentlyAdded = useMemo(() => [...songs].sort((a, b) => b.id - a.id), [songs]);
+
   const visibleSongs = useMemo(() => {
     const source = activeTab === 'Favorites' ? favoriteSongs
       : activeTab === 'Recently played' ? recent.map((item) => item.song)
         : activeTab === 'For you' ? recommendations
-          : activeTab === 'Playlists' ? playlistSongs
-            : songs;
+          : activeTab === 'Recently added' ? recentlyAdded
+            : activeTab === 'Playlists' ? playlistSongs
+              : songs;
     const normalizedQuery = query.trim().toLowerCase();
     return source.filter((song) => {
       const matchesSearch = !normalizedQuery || `${song.title} ${song.artist} ${song.language}`.toLowerCase().includes(normalizedQuery);
       const matchesCategory = !categorySlug || song.category?.slug === categorySlug;
       return matchesSearch && matchesCategory;
     });
-  }, [activeTab, categorySlug, favoriteSongs, playlistSongs, query, recent, recommendations, songs]);
+  }, [activeTab, categorySlug, favoriteSongs, playlistSongs, query, recent, recentlyAdded, recommendations, songs]);
+
+  const shelfCards = useMemo<ShelfCard[]>(() => {
+    const cards: ShelfCard[] = [];
+    const goTab = (tab: string) => () => { setCategorySlug(''); setActiveTab(tab); };
+    if (user && favoriteSongs.length) cards.push({ key: 'favorites', title: 'Favorites', sub: `${favoriteSongs.length} songs`, glyph: '♥', color: COVER_TONES[4], onPress: goTab('Favorites') });
+    if (user && recent.length) cards.push({ key: 'recent', title: 'Recently played', sub: `${recent.length} songs`, glyph: '◷', color: COVER_TONES[3], onPress: goTab('Recently played') });
+    if (user && recommendations.length) cards.push({ key: 'foryou', title: 'For you', sub: `${recommendations.length} songs`, glyph: '★', color: COVER_TONES[1], onPress: goTab('For you') });
+    if (songs.length) cards.push({ key: 'added', title: 'Recently added', sub: `${songs.length} songs`, glyph: '✦', color: COVER_TONES[2], onPress: goTab('Recently added') });
+    playlists.forEach((playlist, index) => {
+      cards.push({
+        key: `playlist-${playlist.id}`,
+        title: playlist.name,
+        sub: `Playlist · ${playlist.songs_count ?? 0} songs`,
+        glyph: '♫',
+        color: COVER_TONES[(index + 5) % COVER_TONES.length],
+        onPress: () => { setSelectedPlaylistId(playlist.id); setCategorySlug(''); setActiveTab('Playlists'); },
+      });
+    });
+    categories.forEach((category, index) => {
+      const count = songs.filter((song) => song.category?.slug === category.slug).length;
+      if (!count) return;
+      cards.push({
+        key: `category-${category.id}`,
+        title: category.name,
+        sub: `${count} songs`,
+        glyph: '♪',
+        color: COVER_TONES[(index + 1) % COVER_TONES.length],
+        onPress: () => { setActiveTab('Discover'); setCategorySlug(category.slug); },
+      });
+    });
+    return cards.slice(0, 20);
+  }, [categories, favoriteSongs, playlists, recent, recommendations, songs, user]);
 
   async function submitAuth() {
     setError('');
+    if (authMode === 'login' && needsCode && !twoFactorCode.trim()) {
+      setError('Enter the 6-digit code from your authenticator app, or a recovery code.');
+      return;
+    }
     setBusy(true);
     try {
       const path = authMode === 'register' ? '/auth/register' : '/auth/login';
       const body = authMode === 'register'
         ? { name, email, password, password_confirmation: passwordConfirmation, device_name: 'Singalong mobile' }
-        : { email, password, device_name: 'Singalong mobile' };
+        : { email, password, device_name: 'Singalong mobile', ...(needsCode ? { code: twoFactorCode.trim() } : {}) };
       const result = await apiRequest<{ user: User; token: string }>(path, null, 'POST', body);
       await SecureStore.setItemAsync(TOKEN_KEY, result.token);
       setToken(result.token);
@@ -333,12 +449,26 @@ export default function App() {
       setAuthMode(null);
       setPassword('');
       setPasswordConfirmation('');
+      setNeedsCode(false);
+      setTwoFactorCode('');
       await refresh(result.token);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Sign in failed.');
+      if (requestError instanceof ApiRequestError && requestError.status === 428) {
+        setNeedsCode(true);
+        setError('');
+      } else {
+        setError(requestError instanceof Error ? requestError.message : 'Sign in failed.');
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  function closeAuth() {
+    setAuthMode(null);
+    setError('');
+    setNeedsCode(false);
+    setTwoFactorCode('');
   }
 
   async function signOut() {
@@ -355,6 +485,10 @@ export default function App() {
     setPlaylists([]);
     setQueue([]);
     setRecent([]);
+    setRecommendations([]);
+    setLobby(null);
+    setTfaSetup(null);
+    setRecoveryCodes(null);
     setActiveTab('Discover');
   }
 
@@ -376,6 +510,11 @@ export default function App() {
     }
   }
 
+  function changeTheme(mode: ThemeMode) {
+    setThemeMode(mode);
+    SecureStore.setItemAsync(THEME_KEY, mode).catch(() => {});
+  }
+
   async function toggleFavorite(song: Song) {
     const alreadyFavorite = favoriteSongs.some((item) => item.id === song.id);
     await runAction(
@@ -392,16 +531,13 @@ export default function App() {
     if (!newPlaylistName.trim()) return;
     await runAction(() => apiRequest('/playlists', token, 'POST', { name: newPlaylistName.trim() }));
     setNewPlaylistName('');
-    setActiveTab('Playlists');
+    setShowCreatePlaylist(false);
   }
 
-  async function addToSelectedPlaylist(song: Song) {
-    if (!selectedPlaylistId) {
-      setActiveTab('Playlists');
-      return;
-    }
+  async function addToPlaylist(song: Song, playlistId: number) {
+    setPickerSong(null);
     await runAction(
-      () => apiRequest(`/playlists/${selectedPlaylistId}/songs`, token, 'POST', { song_id: song.id }),
+      () => apiRequest(`/playlists/${playlistId}/songs`, token, 'POST', { song_id: song.id }),
       'Added to playlist.',
     );
   }
@@ -418,15 +554,150 @@ export default function App() {
     await runAction(() => apiRequest('/queue', token, 'PUT', { item_ids: next.map((item) => item.id) }));
   }
 
-  async function updateProfile() {
+  async function saveProfile() {
     if (!token) return;
-    await runAction(() => apiRequest('/auth/profile', token, 'PATCH', {
-      name: profileName,
-      email: profileEmail,
-      ...(newPassword ? { current_password: currentPassword, password: newPassword, password_confirmation: newPassword } : {}),
-    }));
-    setCurrentPassword('');
-    setNewPassword('');
+    await runAction(async () => {
+      const result = await apiRequest<{ user: User }>('/auth/profile', token, 'PATCH', { name: profileName, email: profileEmail });
+      setUser(result.user);
+    }, 'Profile saved.');
+  }
+
+  async function updatePassword() {
+    if (!token) return;
+    if (!newPassword || newPassword !== newPasswordConfirm) {
+      setError('The new passwords do not match.');
+      return;
+    }
+    await runAction(async () => {
+      await apiRequest('/auth/profile', token, 'PATCH', {
+        current_password: currentPassword,
+        password: newPassword,
+        password_confirmation: newPasswordConfirm,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setNewPasswordConfirm('');
+    }, 'Password updated.');
+  }
+
+  async function startTwoFactor() {
+    await runAction(async () => {
+      const result = await apiRequest<{ secret: string; otpauth_url: string }>('/two-factor', token, 'POST', { password: tfaPassword });
+      setTfaSetup({ secret: result.secret, url: result.otpauth_url });
+      setTfaPassword('');
+    });
+  }
+
+  async function confirmTwoFactor() {
+    await runAction(async () => {
+      const result = await apiRequest<{ recovery_codes: string[] }>('/two-factor/confirm', token, 'POST', { code: tfaCode.trim() });
+      setRecoveryCodes(result.recovery_codes);
+      setTfaSetup(null);
+      setTfaCode('');
+      setUser((current) => (current ? { ...current, two_factor_enabled: true } : current));
+    }, 'Two-factor authentication is on.');
+  }
+
+  async function cancelTwoFactorSetup() {
+    await runAction(async () => {
+      await apiRequest('/two-factor', token, 'DELETE');
+      setTfaSetup(null);
+      setTfaCode('');
+    });
+  }
+
+  async function newRecoveryCodes() {
+    await runAction(async () => {
+      const result = await apiRequest<{ recovery_codes: string[] }>('/two-factor/recovery-codes', token, 'POST', { password: tfaPassword });
+      setRecoveryCodes(result.recovery_codes);
+      setTfaPassword('');
+    });
+  }
+
+  async function turnOffTwoFactor() {
+    await runAction(async () => {
+      await apiRequest('/two-factor', token, 'DELETE', { password: tfaPassword });
+      setRecoveryCodes(null);
+      setTfaPassword('');
+      setUser((current) => (current ? { ...current, two_factor_enabled: false } : current));
+    }, 'Two-factor authentication is off.');
+  }
+
+  function openAuthenticator() {
+    if (!tfaSetup) return;
+    Linking.openURL(tfaSetup.url).catch(() => {
+      Alert.alert('No authenticator app found', 'Install Google Authenticator, Microsoft Authenticator, or Authy, then type the setup key into it.');
+    });
+  }
+
+  function shareRecoveryCodes() {
+    if (!recoveryCodes) return;
+    Share.share({ message: `Awitify recovery codes:\n${recoveryCodes.join('\n')}` }).catch(() => {});
+  }
+
+  async function lobbyAction(action: () => Promise<{ lobby: Lobby | null }>): Promise<boolean> {
+    if (!token) {
+      setAuthMode('login');
+      return false;
+    }
+    setLobbyMessage('');
+    setBusy(true);
+    try {
+      const result = await action();
+      setLobby(result.lobby);
+      return true;
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : 'The request could not be completed.';
+      setLobbyMessage(message);
+      if (activeTab !== 'Lobby' && activeTab !== 'Discover') Alert.alert('Room', message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createRoom() {
+    await lobbyAction(() => apiRequest<{ lobby: Lobby | null }>('/lobby', token, 'POST'));
+  }
+
+  async function joinRoom() {
+    const ok = await lobbyAction(() => apiRequest<{ lobby: Lobby | null }>('/lobby/join', token, 'POST', { code: lobbyCode.trim().toUpperCase() }));
+    if (ok) setLobbyCode('');
+  }
+
+  function leaveRoom() {
+    Alert.alert('Leave the room?', 'You can rejoin later with the code.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => { lobbyAction(() => apiRequest<{ lobby: Lobby | null }>('/lobby/leave', token, 'DELETE')); } },
+    ]);
+  }
+
+  function closeRoom() {
+    Alert.alert('Close the room?', 'Everyone will be removed from the room.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Close room', style: 'destructive', onPress: () => { lobbyAction(() => apiRequest<{ lobby: Lobby | null }>('/lobby', token, 'DELETE')); } },
+    ]);
+  }
+
+  function kickMember(member: LobbyMember) {
+    Alert.alert(`Remove ${member.name}?`, 'They can rejoin with the room code.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => { lobbyAction(() => apiRequest<{ lobby: Lobby | null }>(`/lobby/members/${member.id}`, token, 'DELETE')); } },
+    ]);
+  }
+
+  async function removeLobbyItem(item: LobbyItem) {
+    await lobbyAction(() => apiRequest<{ lobby: Lobby | null }>(`/lobby/queue/${item.id}`, token, 'DELETE'));
+  }
+
+  async function addToLobby(song: Song) {
+    const ok = await lobbyAction(() => apiRequest<{ lobby: Lobby | null }>('/lobby/songs', token, 'POST', { song_id: song.id }));
+    if (ok) Alert.alert('Done', 'Added to the room queue.');
+  }
+
+  function shareRoomCode() {
+    if (!lobby) return;
+    Share.share({ message: `Join my Awitify room! Code: ${lobby.code}` }).catch(() => {});
   }
 
   function onPlayerMessage(event: WebViewMessageEvent) {
@@ -459,13 +730,18 @@ export default function App() {
     cue.time_ms <= elapsedSeconds * 1000 ? index : foundIndex, -1) ?? -1;
 
   if (loading) {
-    return <SafeAreaView style={styles.center}><ActivityIndicator color={THEME.brand.accent} size="large" /><Text style={styles.muted}>Connecting to Awitify…</Text></SafeAreaView>;
+    return (
+      <SafeAreaView style={styles.center}>
+        <ActivityIndicator color={theme.brand.accent} size="large" />
+        <Text style={styles.muted}>Connecting to Awitify…</Text>
+      </SafeAreaView>
+    );
   }
 
   if (selectedSong) {
     return (
       <SafeAreaView style={styles.screen}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <ScrollView contentContainerStyle={styles.playerScreen}>
           <Pressable onPress={() => setSelectedSong(null)} style={styles.backButton}><Text style={styles.backText}>‹  Back to library</Text></Pressable>
           <Text style={styles.kicker}>{selectedSong.category?.name ?? 'KARAOKE'} · {selectedSong.language}</Text>
@@ -506,54 +782,378 @@ export default function App() {
   if (authMode) {
     return (
       <SafeAreaView style={styles.screen}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.authWrap}>
-          <Pressable onPress={() => { setAuthMode(null); setError(''); }}><Text style={styles.backText}>‹  Back to songs</Text></Pressable>
+          <Pressable onPress={closeAuth}><Text style={styles.backText}>‹  Back to songs</Text></Pressable>
           <View style={styles.authCard}>
-            <Text style={styles.kicker}>{authMode === 'register' ? 'MAKE IT YOURS' : 'WELCOME BACK'}</Text>
-            <Text style={styles.sectionTitle}>{authMode === 'register' ? 'Create your account' : 'Sign in'}</Text>
-            <Text style={styles.muted}>Your playlists and favorites sync with the Laravel service.</Text>
-            {authMode === 'register' ? <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={THEME.text.muted} style={styles.input} autoComplete="name" /> : null}
-            <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor={THEME.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-            <TextInput value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" placeholderTextColor={THEME.text.muted} style={styles.input} secureTextEntry autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} />
-            {authMode === 'register' ? <TextInput value={passwordConfirmation} onChangeText={setPasswordConfirmation} placeholder="Confirm password" placeholderTextColor={THEME.text.muted} style={styles.input} secureTextEntry autoComplete="new-password" /> : null}
+            <Text style={styles.kicker}>{authMode === 'register' ? 'MAKE IT YOURS' : needsCode ? 'ONE MORE STEP' : 'WELCOME BACK'}</Text>
+            <Text style={styles.sectionTitle}>{authMode === 'register' ? 'Create your account' : needsCode ? 'Verify it\u2019s you' : 'Sign in'}</Text>
+            <Text style={styles.muted}>
+              {needsCode
+                ? 'Open your authenticator app and enter the 6-digit code for Awitify. Lost your phone? Use a recovery code.'
+                : 'Your playlists and favorites sync with the Laravel service.'}
+            </Text>
+            {authMode === 'register' ? <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.text.muted} style={styles.input} autoComplete="name" /> : null}
+            {!needsCode ? (
+              <>
+                <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor={theme.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+                <TextInput value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} />
+              </>
+            ) : (
+              <TextInput value={twoFactorCode} onChangeText={setTwoFactorCode} placeholder="123456 or a recovery code" placeholderTextColor={theme.text.muted} style={styles.input} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" autoFocus />
+            )}
+            {authMode === 'register' ? <TextInput value={passwordConfirmation} onChangeText={setPasswordConfirmation} placeholder="Confirm password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry autoComplete="new-password" /> : null}
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <Pressable disabled={busy} onPress={submitAuth} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : authMode === 'register' ? 'Create account' : 'Sign in'}</Text></Pressable>
-            <Pressable onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }}>
-              <Text style={styles.switchAuth}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</Text>
+            <Pressable disabled={busy} onPress={submitAuth} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, busy && styles.disabled]}>
+              <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : authMode === 'register' ? 'Create account' : needsCode ? 'Verify and sign in' : 'Sign in'}</Text>
             </Pressable>
+            {!needsCode ? (
+              <Pressable onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }}>
+                <Text style={styles.switchAuth}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => { setNeedsCode(false); setTwoFactorCode(''); setError(''); }}>
+                <Text style={styles.switchAuth}>Use a different account</Text>
+              </Pressable>
+            )}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
 
+  const isAdminLike = user?.role === 'admin';
   const displaySongs = activeTab === 'Queue' ? [] : visibleSongs;
+  const showShelf = activeTab === 'Discover' && !query.trim() && !categorySlug && shelfCards.length > 0;
+  const showHomeCards = activeTab === 'Discover';
+  const initial = user ? user.name.slice(0, 1).toUpperCase() : '';
+
+  const cardHead = (icon: string, title: string, description: string) => (
+    <View style={styles.cardHead}>
+      <View style={styles.cardIcon}><Text style={styles.cardIconText}>{icon}</Text></View>
+      <View style={styles.cardHeadCopy}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        <Text style={styles.cardDesc}>{description}</Text>
+      </View>
+    </View>
+  );
+
+  const requireSignIn = () => { setError('Sign in to play songs and build your queue.'); setAuthMode('login'); };
+  const renderSongRow = (song: Song, index: number) => {
+    const isFavorite = favoriteSongs.some((item) => item.id === song.id);
+    return (
+      <View key={`${song.id}-${index}`} style={styles.songCard}>
+        <Pressable style={[styles.songCover, { backgroundColor: COVER_TONES[(song.id + index) % COVER_TONES.length] }]} onPress={() => (user ? openSong(song) : requireSignIn())}>
+          <Text style={styles.coverGlyph}>♫</Text>
+        </Pressable>
+        <Pressable style={styles.songInfo} onPress={() => (user ? openSong(song) : requireSignIn())}>
+          <Text numberOfLines={1} style={styles.songTitle}>{song.title}</Text>
+          <Text numberOfLines={1} style={styles.songArtist}>{song.artist}</Text>
+          <Text numberOfLines={1} style={styles.songMeta}>{song.category?.name ?? 'Song'} · {formatDuration(song.duration_seconds)}</Text>
+        </Pressable>
+        <View style={styles.songActions}>
+          <Pressable onPress={() => (user ? toggleFavorite(song) : requireSignIn())} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+            <Text style={isFavorite ? styles.favoriteText : styles.miniText}>{isFavorite ? '♥' : '♡'}</Text>
+          </Pressable>
+          <Pressable onPress={() => (user ? addToQueue(song) : requireSignIn())} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+            <Text style={styles.miniText}>＋</Text>
+          </Pressable>
+          {lobby ? (
+            <Pressable onPress={() => addToLobby(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+              <Text style={styles.miniText}>⌂</Text>
+            </Pressable>
+          ) : null}
+          {user ? (
+            <Pressable onPress={() => setPickerSong(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+              <Text style={styles.miniText}>≡</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  };
+
+  const renderUpNext = () => (
+    <View style={styles.upNext}>
+      <View style={styles.upNextHead}>
+        <Text style={styles.upNextLabel}>UP NEXT</Text>
+        <View style={styles.countBadge}><Text style={styles.countBadgeText}>{queue.length}</Text></View>
+        <Pressable onPress={() => setActiveTab('Queue')} style={({ pressed }) => [styles.manageButton, pressed && styles.pressedSoft]}>
+          <Text style={styles.manageText}>Manage</Text>
+        </Pressable>
+      </View>
+      {queue.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.upNextList}>
+          {queue.map((item, index) => (
+            <Pressable key={item.id} onPress={() => openSong(item.song)} style={[styles.upNextItem, index === 0 && styles.upNextItemFirst]}>
+              <View style={[styles.upNextNumber, index === 0 && styles.upNextNumberFirst]}>
+                <Text style={[styles.upNextNumberText, index === 0 && styles.upNextNumberTextFirst]}>{index + 1}</Text>
+              </View>
+              <View style={styles.upNextCopy}>
+                <Text numberOfLines={1} style={styles.upNextTitle}>{item.song.title}</Text>
+                <Text numberOfLines={1} style={styles.upNextArtist}>{item.song.artist}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : (
+        <Text style={styles.upNextEmpty}>Your queue is empty. Tap ＋ on a song to add it.</Text>
+      )}
+    </View>
+  );
+
+  const renderPlaylistsCard = () => (
+    <View style={styles.card}>
+      <View style={styles.plHead}>
+        <Pressable onPress={() => setPlaylistsOpen((open) => !open)} style={styles.plTitleRow}>
+          <Text style={styles.cardTitle}>Playlists</Text>
+          <View style={styles.countBadge}><Text style={styles.countBadgeText}>{playlists.length}</Text></View>
+          <View style={styles.chevBadge}><Text style={styles.chevText}>{playlistsOpen ? '⌄' : '›'}</Text></View>
+        </Pressable>
+        <Pressable onPress={() => { setShowCreatePlaylist((open) => !open); setPlaylistsOpen(true); }} style={({ pressed }) => [styles.roundSmall, pressed && styles.pressedSoft]}>
+          <Text style={styles.roundButtonText}>{showCreatePlaylist ? '×' : '+'}</Text>
+        </Pressable>
+      </View>
+      {showCreatePlaylist ? (
+        <View style={styles.createPlaylistRow}>
+          <TextInput value={newPlaylistName} onChangeText={setNewPlaylistName} placeholder="Playlist name" placeholderTextColor={theme.text.muted} style={[styles.input, styles.flexInput]} maxLength={80} />
+          <Pressable onPress={createPlaylist} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed]}><Text style={styles.smallButtonText}>Create</Text></Pressable>
+        </View>
+      ) : null}
+      {playlistsOpen ? (
+        playlists.length ? playlists.slice(0, 5).map((playlist, index) => (
+          <Pressable key={playlist.id} onPress={() => { setSelectedPlaylistId(playlist.id); setActiveTab('Playlists'); }} style={({ pressed }) => [styles.plRow, pressed && styles.pressedSoft]}>
+            <View style={[styles.plThumb, { backgroundColor: COVER_TONES[(index + 5) % COVER_TONES.length] }]}><Text style={styles.plThumbText}>♫</Text></View>
+            <Text numberOfLines={1} style={styles.plName}>{playlist.name}</Text>
+            <Text style={styles.plCount}>{playlist.songs_count ?? 0}</Text>
+          </Pressable>
+        )) : <Text style={styles.muted}>No playlists yet. Tap + to create one.</Text>
+      ) : null}
+      {playlistsOpen && playlists.length > 5 ? (
+        <Pressable onPress={() => setActiveTab('Playlists')}><Text style={styles.linkText}>See all {playlists.length} playlists</Text></Pressable>
+      ) : null}
+    </View>
+  );
+
+  const renderLobbyHomeCard = () => (
+    <View style={styles.lobbyCard}>
+      <View style={styles.lobbyTop}>
+        <View style={styles.lobbyIcon}><Text style={styles.lobbyIconText}>⌂</Text></View>
+        <View style={styles.cardHeadCopy}>
+          <Text style={styles.lobbyEyebrow}>SING TOGETHER</Text>
+          <Text style={styles.cardTitle}>Shared lobby</Text>
+        </View>
+      </View>
+      {!user ? (
+        <>
+          <Text style={styles.cardDesc}>Sign in to create a room or join your friends.</Text>
+          <Pressable onPress={() => setAuthMode('login')} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Sign in</Text></Pressable>
+        </>
+      ) : lobby ? (
+        <>
+          <Text style={styles.cardDesc}>{lobby.name} · {lobby.members.length} {lobby.members.length === 1 ? 'person' : 'people'} · {lobby.queue.length} in the queue</Text>
+          <View style={styles.lobbyCodeBox}><Text style={styles.lobbyCode}>{lobby.code}</Text></View>
+          <Pressable onPress={() => setActiveTab('Lobby')} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Open room</Text></Pressable>
+        </>
+      ) : (
+        <>
+          <Text style={styles.cardDesc}>Create a lobby or join one with a 6-character code. Add songs to the queue for everyone in the room.</Text>
+          {lobbyMessage ? <Text style={styles.errorText}>{lobbyMessage}</Text> : null}
+          <Pressable onPress={createRoom} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Create a room</Text></Pressable>
+          <View style={styles.createPlaylistRow}>
+            <TextInput value={lobbyCode} onChangeText={(text) => setLobbyCode(text.toUpperCase())} placeholder="Enter room code" placeholderTextColor={theme.text.muted} style={[styles.input, styles.flexInput]} maxLength={6} autoCapitalize="characters" autoCorrect={false} />
+            <Pressable disabled={lobbyCode.length !== 6} onPress={joinRoom} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed, lobbyCode.length !== 6 && styles.disabled]}><Text style={styles.smallButtonText}>Join</Text></Pressable>
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  const renderLobbyPanel = () => {
+    if (!user) return renderLobbyHomeCard();
+    if (!lobby) return renderLobbyHomeCard();
+    return (
+      <View style={styles.lobbyCard}>
+        <Text style={styles.lobbyEyebrow}>{lobby.is_host ? 'YOU ARE THE HOST' : 'YOU ARE IN A ROOM'}</Text>
+        <Text style={styles.sectionTitle}>{lobby.name}</Text>
+        <View style={styles.lobbyCodeBox}>
+          <Text style={styles.lobbyCode}>{lobby.code}</Text>
+          <Text style={styles.songMeta}>Share this code with your friends</Text>
+        </View>
+        <View style={styles.lobbyActions}>
+          <Pressable onPress={shareRoomCode} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed]}><Text style={styles.smallButtonText}>Share code</Text></Pressable>
+          {lobby.is_host
+            ? <Pressable onPress={closeRoom} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}><Text style={styles.removeText}>Close room</Text></Pressable>
+            : <Pressable onPress={leaveRoom} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}><Text style={styles.removeText}>Leave room</Text></Pressable>}
+        </View>
+        {lobbyMessage ? <Text style={styles.errorText}>{lobbyMessage}</Text> : null}
+
+        <Text style={styles.lobbyHeading}>Members · {lobby.members.length}</Text>
+        {lobby.members.map((member) => (
+          <View key={member.id} style={styles.lobbyRow}>
+            <View style={styles.lobbyAvatar}><Text style={styles.lobbyAvatarText}>{member.name.slice(0, 1).toUpperCase()}</Text></View>
+            <Text numberOfLines={1} style={styles.lobbyName}>{member.name}{member.id === user.id ? ' (you)' : ''}</Text>
+            {member.is_host ? <Text style={styles.hostBadge}>HOST</Text> : null}
+            {lobby.is_host && !member.is_host
+              ? <Pressable onPress={() => kickMember(member)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}><Text style={styles.removeText}>×</Text></Pressable>
+              : null}
+          </View>
+        ))}
+
+        <Text style={styles.lobbyHeading}>Room queue · {lobby.queue.length}</Text>
+        {lobby.queue.length ? lobby.queue.map((item, index) => (
+          <View key={item.id} style={styles.queueItem}>
+            <Text style={[styles.queueNumber, index === 0 && styles.queueNumberActive]}>{String(index + 1).padStart(2, '0')}</Text>
+            <View style={styles.queueSong}>
+              <Text numberOfLines={1} style={styles.songTitle}>{item.song.title}</Text>
+              <Text numberOfLines={1} style={styles.songArtist}>{item.song.artist}{item.added_by ? ` · added by ${item.added_by}` : ''}</Text>
+            </View>
+            {lobby.now_playing?.song_id === item.song.id ? <Text style={styles.hostBadge}>{lobby.now_playing.paused ? 'PAUSED' : 'NOW'}</Text> : null}
+            {lobby.is_host
+              ? <Pressable onPress={() => removeLobbyItem(item)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}><Text style={styles.removeText}>×</Text></Pressable>
+              : null}
+          </View>
+        )) : <Text style={styles.muted}>Nothing queued yet. Tap ⌂ on a song below to add it for everyone.</Text>}
+      </View>
+    );
+  };
+
+  const renderAccount = () => {
+    if (!user) return null;
+    const tfaOn = Boolean(user.two_factor_enabled);
+    return (
+      <View style={styles.section}>
+        <Text style={styles.kicker}>YOUR ACCOUNT</Text>
+        <Text style={styles.sectionTitle}>Account settings</Text>
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <View style={styles.heroCard}>
+          <View style={styles.heroAvatar}><Text style={styles.heroAvatarText}>{initial}</Text></View>
+          <View style={styles.cardHeadCopy}>
+            <Text numberOfLines={1} style={styles.heroName}>{user.name}</Text>
+            <Text numberOfLines={1} style={styles.heroEmail}>{user.email}</Text>
+            <View style={styles.chipRow}>
+              <View style={[styles.roleChip, isAdminLike && styles.roleChipAdmin]}><Text style={[styles.roleChipText, isAdminLike && styles.roleChipTextAdmin]}>{isAdminLike ? '★ Administrator' : '♫ Singer'}</Text></View>
+              {tfaOn ? <View style={styles.roleChip}><Text style={styles.roleChipText}>🔒 2-step on</Text></View> : null}
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          {cardHead('☺', 'Profile information', 'Update the display name and email linked to your account.')}
+          <TextInput value={profileName} onChangeText={setProfileName} placeholder="Your name" placeholderTextColor={theme.text.muted} style={styles.input} />
+          <TextInput value={profileEmail} onChangeText={setProfileEmail} placeholder="Email address" placeholderTextColor={theme.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" />
+          <Pressable onPress={saveProfile} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Save profile</Text></Pressable>
+        </View>
+
+        <View style={styles.card}>
+          {cardHead('⚿', 'Change password', 'Choose a strong password to keep your playlists and queue protected.')}
+          <TextInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="New password (8+ characters)" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          <TextInput value={newPasswordConfirm} onChangeText={setNewPasswordConfirm} placeholder="Confirm new password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          <Pressable onPress={updatePassword} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Update password</Text></Pressable>
+        </View>
+
+        <View style={styles.card}>
+          {cardHead('🔒', 'Two-factor authentication', 'Add a second step at sign-in using a 6-digit code from an authenticator app.')}
+          {recoveryCodes ? (
+            <View style={styles.codesBox}>
+              <Text style={styles.codesNote}>Save your recovery codes now. Each works once if you lose your phone, and they will not be shown again.</Text>
+              <View style={styles.codesGrid}>
+                {recoveryCodes.map((code) => <Text key={code} selectable style={styles.codeChip}>{code}</Text>)}
+              </View>
+              <View style={styles.lobbyActions}>
+                <Pressable onPress={shareRecoveryCodes} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed]}><Text style={styles.smallButtonText}>Save codes</Text></Pressable>
+                <Pressable onPress={() => setRecoveryCodes(null)} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}><Text style={styles.secondaryText}>I saved them</Text></Pressable>
+              </View>
+            </View>
+          ) : null}
+          {tfaOn ? (
+            <>
+              <Text style={styles.cardDesc}>Your account is protected. Confirm your password to create new recovery codes or turn this off.</Text>
+              <TextInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+              <View style={styles.lobbyActions}>
+                <Pressable disabled={!tfaPassword} onPress={newRecoveryCodes} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft, !tfaPassword && styles.disabled]}><Text style={styles.secondaryText}>New recovery codes</Text></Pressable>
+                <Pressable disabled={!tfaPassword} onPress={turnOffTwoFactor} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft, !tfaPassword && styles.disabled]}><Text style={styles.removeText}>Turn off</Text></Pressable>
+              </View>
+            </>
+          ) : tfaSetup ? (
+            <>
+              <Text style={styles.cardDesc}>1. Open your authenticator app (Google Authenticator, Microsoft Authenticator, or Authy) and add an account with this setup key:</Text>
+              <Text selectable style={styles.secretBox}>{tfaSetup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
+              <Pressable onPress={openAuthenticator} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}><Text style={styles.secondaryText}>Open in authenticator app</Text></Pressable>
+              <Text style={styles.cardDesc}>2. Enter the 6-digit code your app shows:</Text>
+              <TextInput value={tfaCode} onChangeText={setTfaCode} placeholder="123456" placeholderTextColor={theme.text.muted} style={styles.input} keyboardType="number-pad" maxLength={7} />
+              <View style={styles.lobbyActions}>
+                <Pressable disabled={tfaCode.trim().length < 6} onPress={confirmTwoFactor} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed, tfaCode.trim().length < 6 && styles.disabled]}><Text style={styles.smallButtonText}>Confirm and turn on</Text></Pressable>
+                <Pressable onPress={cancelTwoFactorSetup} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.cardDesc}>You will need an authenticator app such as Google Authenticator, Microsoft Authenticator, or Authy.</Text>
+              <TextInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password to begin" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+              <Pressable disabled={!tfaPassword} onPress={startTwoFactor} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, !tfaPassword && styles.disabled]}><Text style={styles.primaryButtonText}>Turn on</Text></Pressable>
+            </>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          {cardHead('◐', 'Appearance', 'Choose how Awitify looks on this phone.')}
+          <View style={styles.segmented}>
+            {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => (
+              <Pressable key={mode} onPress={() => changeTheme(mode)} style={[styles.segment, themeMode === mode && styles.segmentActive]}>
+                <Text style={[styles.segmentText, themeMode === mode && styles.segmentTextActive]}>{mode === 'light' ? '☀ Light' : mode === 'dark' ? '☾ Dark' : 'System'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <Pressable onPress={signOut} style={({ pressed }) => [styles.outlineButton, styles.signOutButton, pressed && styles.pressedSoft]}><Text style={styles.removeText}>Sign out</Text></Pressable>
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.topRow}>
-          <View><Text style={styles.brand}>awit<Text style={styles.brandDot}>ify</Text></Text><Text style={styles.brandCaption}>YOUR VOICE. YOUR STAGE.</Text></View>
-          {user
-            ? <Pressable style={({ pressed }) => [styles.profileButton, pressed && styles.pressedSoft]} onPress={() => setActiveTab('Account')}><Text style={styles.profileInitial}>{user.name.slice(0, 1).toUpperCase()}</Text><Text style={styles.profileText}>{user.name.split(' ')[0]}</Text></Pressable>
-            : <Pressable style={({ pressed }) => [styles.signInButton, pressed && styles.pressedSoft]} onPress={() => setAuthMode('login')}><Text style={styles.signInText}>Sign in</Text></Pressable>}
-        </View>
-        <View style={styles.hero}>
-          <Text style={styles.kicker}>YOUR STAGE IS READY</Text>
-          <Text style={styles.heroTitle}>Find your{'\n'}next song.</Text>
-          <Text style={styles.heroCopy}>A shared catalog, wherever the night takes you.</Text>
-          <TextInput value={query} onChangeText={setQuery} placeholder="Search songs or artists" placeholderTextColor={THEME.text.muted} style={styles.searchInput} returnKeyType="search" />
+          <View>
+            <Text style={styles.brand}>awit<Text style={styles.brandDot}>ify</Text></Text>
+            <Text style={styles.brandCaption}>YOUR VOICE. YOUR STAGE.</Text>
+          </View>
+          <View style={styles.topActions}>
+            <Pressable accessibilityLabel="Switch between dark and light mode" onPress={() => changeTheme(isDark ? 'light' : 'dark')} style={({ pressed }) => [styles.roundButton, pressed && styles.pressedSoft]}>
+              <Text style={styles.roundButtonText}>{isDark ? '☀' : '☾'}</Text>
+            </Pressable>
+            {user
+              ? <Pressable accessibilityLabel="Account settings" onPress={() => setActiveTab('Account')} style={({ pressed }) => [styles.avatarButton, pressed && styles.pressedSoft]}><Text style={styles.avatarText}>{initial}</Text></Pressable>
+              : <Pressable style={({ pressed }) => [styles.signInButton, pressed && styles.pressedSoft]} onPress={() => setAuthMode('login')}><Text style={styles.signInText}>Sign in</Text></Pressable>}
+          </View>
         </View>
 
+        {user && activeTab !== 'Account' ? renderUpNext() : null}
+
+        {activeTab !== 'Account' ? (
+          <View style={styles.searchPill}>
+            <Text style={styles.searchGlyph}>⌕</Text>
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search songs or artists" placeholderTextColor={theme.text.muted} style={styles.searchField} returnKeyType="search" />
+            {query ? <Pressable onPress={() => setQuery('')}><Text style={styles.searchClear}>×</Text></Pressable> : null}
+          </View>
+        ) : null}
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {['Discover', 'For you', 'Favorites', 'Recently played', 'Playlists', 'Queue'].map((tab) => (
-            <Pressable key={tab} onPress={() => setActiveTab(tab)} style={({ pressed }) => [styles.tab, activeTab === tab && styles.tabActive, pressed && styles.pressedSoft]}>
+          {MAIN_TABS.map((tab) => (
+            <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== 'Discover') setCategorySlug(''); }} style={({ pressed }) => [styles.tab, activeTab === tab && styles.tabActive, pressed && styles.pressedSoft]}>
               <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>
             </Pressable>
           ))}
         </ScrollView>
+
+        {activeTab === 'Account' ? renderAccount() : null}
+
+        {activeTab === 'Lobby' ? <View style={styles.section}>{renderLobbyPanel()}</View> : null}
 
         {activeTab === 'Playlists' && user ? (
           <View style={styles.playlistBar}>
@@ -565,21 +1165,9 @@ export default function App() {
               ))}
             </View>
             <View style={styles.createPlaylistRow}>
-              <TextInput value={newPlaylistName} onChangeText={setNewPlaylistName} placeholder="New playlist name" placeholderTextColor={THEME.text.muted} style={[styles.input, styles.flexInput]} maxLength={80} />
+              <TextInput value={newPlaylistName} onChangeText={setNewPlaylistName} placeholder="New playlist name" placeholderTextColor={theme.text.muted} style={[styles.input, styles.flexInput]} maxLength={80} />
               <Pressable onPress={createPlaylist} style={({ pressed }) => [styles.smallButton, pressed && styles.primaryButtonPressed]}><Text style={styles.smallButtonText}>Create</Text></Pressable>
             </View>
-          </View>
-        ) : null}
-
-        {activeTab === 'Account' && user ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Account settings</Text>
-            <TextInput value={profileName} onChangeText={setProfileName} placeholder="Name" placeholderTextColor={THEME.text.muted} style={styles.input} />
-            <TextInput value={profileEmail} onChangeText={setProfileEmail} placeholder="Email" placeholderTextColor={THEME.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" />
-            <TextInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password (for password change)" placeholderTextColor={THEME.text.muted} style={styles.input} secureTextEntry />
-            <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="New password (optional)" placeholderTextColor={THEME.text.muted} style={styles.input} secureTextEntry />
-            <Pressable onPress={updateProfile} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Save profile</Text></Pressable>
-            <Pressable onPress={signOut} style={styles.secondaryButton}><Text style={styles.secondaryText}>Sign out</Text></Pressable>
           </View>
         ) : null}
 
@@ -600,130 +1188,278 @@ export default function App() {
           </View>
         ) : null}
 
-        {activeTab !== 'Account' ? (
+        {activeTab !== 'Account' && activeTab !== 'Queue' ? (
           <View style={styles.section}>
             <View style={styles.sectionHeading}>
-              <View><Text style={styles.kicker}>{activeTab === 'For you' ? 'PICKS FOR YOUR NEXT MIC DROP' : 'SING YOUR FAVORITES'}</Text><Text style={styles.sectionTitle}>{activeTab === 'Discover' ? 'Browse songs' : activeTab}</Text></View>
+              <View>
+                <Text style={styles.kicker}>{activeTab === 'For you' ? 'PICKS FOR YOUR NEXT MIC DROP' : 'SING YOUR FAVORITES'}</Text>
+                <Text style={styles.sectionTitle}>{activeTab === 'Discover' ? 'Song library' : activeTab === 'Lobby' ? 'Add songs to the room' : activeTab}</Text>
+              </View>
               <Text style={styles.countText}>{displaySongs.length} tracks</Text>
             </View>
             {activeTab === 'Discover' ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 <Pressable onPress={() => setCategorySlug('')} style={({ pressed }) => [styles.chip, !categorySlug && styles.chipActive, pressed && styles.pressedSoft]}><Text style={[styles.chipText, !categorySlug && styles.chipTextActive]}>All</Text></Pressable>
-                {categories.map((category) => <Pressable key={category.id} onPress={() => setCategorySlug(category.slug)} style={({ pressed }) => [styles.chip, categorySlug === category.slug && styles.chipActive, pressed && styles.pressedSoft]}><Text style={[styles.chipText, categorySlug === category.slug && styles.chipTextActive]}>{category.name}</Text></Pressable>)}
+                {categories.map((category) => (
+                  <Pressable key={category.id} onPress={() => setCategorySlug(category.slug)} style={({ pressed }) => [styles.chip, categorySlug === category.slug && styles.chipActive, pressed && styles.pressedSoft]}>
+                    <Text style={[styles.chipText, categorySlug === category.slug && styles.chipTextActive]}>{category.name}</Text>
+                  </Pressable>
+                ))}
               </ScrollView>
             ) : null}
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            {displaySongs.length ? displaySongs.map((song) => {
-              const isFavorite = favoriteSongs.some((item) => item.id === song.id);
-              return (
-                <View key={song.id} style={styles.songCard}>
-                  <Pressable style={styles.songCover} onPress={() => openSong(song)}><Text style={styles.coverGlyph}>♫</Text></Pressable>
-                  <Pressable style={styles.songInfo} onPress={() => openSong(song)}>
-                    <Text numberOfLines={1} style={styles.songTitle}>{song.title}</Text>
-                    <Text numberOfLines={1} style={styles.songArtist}>{song.artist}</Text>
-                    <Text style={styles.songMeta}>{song.category?.name ?? 'Song'} · {song.language} · {formatDuration(song.duration_seconds)}</Text>
-                  </Pressable>
-                  <View style={styles.songActions}>
-                    <Pressable onPress={() => toggleFavorite(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}><Text style={isFavorite ? styles.favoriteText : styles.miniText}>{isFavorite ? '♥' : '♡'}</Text></Pressable>
-                    <Pressable onPress={() => addToQueue(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}><Text style={styles.miniText}>＋</Text></Pressable>
-                    {activeTab === 'Playlists' ? <Pressable onPress={() => addToSelectedPlaylist(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}><Text style={styles.miniText}>▤</Text></Pressable> : null}
-                  </View>
-                </View>
-              );
-            }) : activeTab !== 'Queue' && activeTab !== 'Account' ? (
-              <View style={styles.emptyPanel}><Text style={styles.emptyText}>{activeTab === 'Discover' ? 'No catalog tracks yet. Ask an administrator to add rights-verified songs.' : 'Nothing here yet. Browse the catalog to get started.'}</Text></View>
+
+            {showShelf ? (
+              <View style={styles.shelf}>
+                <Text style={styles.shelfTitle}>Jump back in</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelfList}>
+                  {shelfCards.map((card) => (
+                    <Pressable key={card.key} onPress={card.onPress} style={({ pressed }) => [styles.shelfCard, pressed && styles.pressedSoft]}>
+                      <View style={[styles.shelfArt, { backgroundColor: card.color }]}><Text style={styles.shelfArtText}>{card.glyph}</Text></View>
+                      <Text numberOfLines={1} style={styles.shelfName}>{card.title}</Text>
+                      <Text numberOfLines={1} style={styles.shelfSub}>{card.sub}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
             ) : null}
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {displaySongs.length ? displaySongs.map(renderSongRow) : (
+              <View style={styles.emptyPanel}><Text style={styles.emptyText}>{activeTab === 'Discover' ? 'No catalog tracks yet. Ask an administrator to add rights-verified songs.' : 'Nothing here yet. Browse the catalog to get started.'}</Text></View>
+            )}
           </View>
         ) : null}
+
+        {showHomeCards ? (
+          <View style={styles.section}>
+            {user ? renderPlaylistsCard() : null}
+            {renderLobbyHomeCard()}
+          </View>
+        ) : null}
+
         <Text style={styles.footerText}>The web and mobile apps use the same Laravel API and PostgreSQL data.</Text>
       </ScrollView>
-      {busy ? <View style={styles.busyOverlay}><ActivityIndicator color={THEME.text.onBrand} /></View> : null}
+
+      <Modal visible={pickerSong !== null} transparent animationType="slide" onRequestClose={() => setPickerSong(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setPickerSong(null)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.sheetTitle}>Add to playlist</Text>
+            <Text numberOfLines={1} style={styles.muted}>{pickerSong?.title}</Text>
+            {playlists.length ? playlists.map((playlist) => (
+              <Pressable key={playlist.id} onPress={() => { if (pickerSong) addToPlaylist(pickerSong, playlist.id); }} style={({ pressed }) => [styles.sheetRow, pressed && styles.pressedSoft]}>
+                <Text numberOfLines={1} style={styles.sheetRowText}>{playlist.name}</Text>
+                <Text style={styles.plCount}>{playlist.songs_count ?? 0}</Text>
+              </Pressable>
+            )) : <Text style={styles.muted}>No playlists yet. Create one from the Playlists card on Discover.</Text>}
+            <Pressable onPress={() => setPickerSong(null)} style={styles.secondaryButton}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {busy ? <View style={styles.busyOverlay}><ActivityIndicator color={theme.text.onBrand} /></View> : null}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: THEME.bg.main },
-  page: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 48 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: THEME.bg.main },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
-  brand: { color: THEME.text.onBrand, fontSize: 24, fontWeight: '900', letterSpacing: -1.2 },
-  brandDot: { color: THEME.brand.accent },
-  brandCaption: { marginTop: 2, color: THEME.text.muted, fontSize: 8, fontWeight: '800', letterSpacing: 1.8 },
-  signInButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: THEME.border.strong },
-  signInText: { color: THEME.text.primary, fontSize: 12, fontWeight: '800' },
-  profileButton: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 5, paddingRight: 11, borderRadius: 999, backgroundColor: THEME.bg.elevated },
-  profileInitial: { width: 28, height: 28, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 14, backgroundColor: THEME.brand.primary, color: THEME.text.onBrand, fontWeight: '800' },
-  profileText: { color: THEME.text.primary, fontSize: 11, fontWeight: '700' },
-  hero: { overflow: 'hidden', padding: 23, borderRadius: 23, backgroundColor: THEME.brand.soft, borderWidth: 1, borderColor: THEME.brand.border },
-  kicker: { color: THEME.brand.hover, fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
-  heroTitle: { marginTop: 9, color: THEME.text.primary, fontSize: 37, fontWeight: '900', letterSpacing: -1.5, lineHeight: 40 },
-  heroCopy: { marginTop: 8, color: THEME.text.secondary, fontSize: 12 },
-  searchInput: { height: 43, marginTop: 18, paddingHorizontal: 13, borderRadius: 11, backgroundColor: THEME.bg.input, borderWidth: 1, borderColor: THEME.border.default, color: THEME.text.primary, fontSize: 12 },
-  tabs: { gap: 8, paddingVertical: 18 },
-  tab: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 20, backgroundColor: THEME.bg.surface, borderWidth: 1, borderColor: THEME.border.default },
-  tabActive: { backgroundColor: THEME.brand.soft, borderColor: THEME.brand.border },
-  tabText: { color: THEME.text.secondary, fontSize: 10, fontWeight: '700' },
-  tabTextActive: { color: THEME.brand.hover },
-  pressedSoft: { backgroundColor: THEME.brand.softHover, borderColor: THEME.brand.accent },
-  section: { marginTop: 3 },
-  sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 },
-  sectionTitle: { marginTop: 4, color: THEME.text.primary, fontSize: 20, fontWeight: '800', letterSpacing: -.5 },
-  countText: { color: THEME.text.muted, fontSize: 10 },
-  chips: { gap: 7, paddingBottom: 13 },
-  chip: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 20, borderWidth: 1, borderColor: THEME.border.default, backgroundColor: THEME.bg.surface },
-  chipActive: { borderColor: THEME.brand.border, backgroundColor: THEME.brand.soft },
-  chipText: { color: THEME.text.secondary, fontSize: 9, fontWeight: '700' },
-  chipTextActive: { color: THEME.brand.hover },
-  songCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, padding: 10, borderRadius: 14, backgroundColor: THEME.bg.surface, borderWidth: 1, borderColor: THEME.border.subtle },
-  songCover: { width: 43, height: 43, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: THEME.brand.soft },
-  coverGlyph: { color: THEME.brand.hover, fontSize: 23, fontWeight: '700' },
-  songInfo: { flex: 1, minWidth: 0 },
-  songTitle: { color: THEME.text.primary, fontSize: 12, fontWeight: '800' },
-  songArtist: { marginTop: 3, color: THEME.text.secondary, fontSize: 10 },
-  songMeta: { marginTop: 5, color: THEME.text.muted, fontSize: 8 },
-  songActions: { flexDirection: 'row', gap: 1 },
-  miniButton: { minWidth: 29, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: THEME.bg.elevated },
-  miniText: { color: THEME.text.secondary, fontSize: 15, fontWeight: '700' },
-  favoriteText: { color: THEME.brand.accent, fontSize: 14, fontWeight: '800' },
-  removeText: { color: THEME.status.dangerText, fontSize: 14, fontWeight: '800' },
-  emptyPanel: { padding: 18, borderRadius: 13, borderWidth: 1, borderStyle: 'dashed', borderColor: THEME.border.strong },
-  emptyText: { color: THEME.text.secondary, textAlign: 'center', fontSize: 11, lineHeight: 18 },
-  muted: { marginTop: 6, color: THEME.text.secondary, fontSize: 11, lineHeight: 17 },
-  errorText: { marginVertical: 9, color: THEME.status.errorText, fontSize: 11, lineHeight: 17 },
-  footerText: { marginTop: 30, color: THEME.text.muted, textAlign: 'center', fontSize: 9, lineHeight: 15 },
-  playlistBar: { marginBottom: 14 },
-  playlistSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  createPlaylistRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  input: { minHeight: 43, marginTop: 12, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: THEME.border.default, backgroundColor: THEME.bg.input, color: THEME.text.primary, fontSize: 12 },
-  flexInput: { flex: 1, marginTop: 0 },
-  smallButton: { justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: THEME.brand.primary },
-  smallButtonText: { color: THEME.text.onBrand, fontSize: 10, fontWeight: '800' },
-  queueCount: { color: THEME.brand.hover, fontSize: 12, fontWeight: '800' },
-  queueItem: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: THEME.border.subtle },
-  queueNumber: { color: THEME.text.muted, fontSize: 10, fontWeight: '800' },
-  queueNumberActive: { color: THEME.brand.hover },
-  queueSong: { flex: 1 },
-  queueButtons: { flexDirection: 'row', gap: 4 },
-  authWrap: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 460, alignSelf: 'center', padding: 20 },
-  backButton: { alignSelf: 'flex-start', marginBottom: 20 },
-  backText: { color: THEME.text.secondary, fontSize: 12, fontWeight: '700' },
-  authCard: { padding: 21, borderRadius: 20, backgroundColor: THEME.bg.surface, borderWidth: 1, borderColor: THEME.border.default },
-  primaryButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 15, borderRadius: 11, backgroundColor: THEME.brand.primary },
-  primaryButtonPressed: { backgroundColor: THEME.brand.accent },
-  primaryButtonText: { color: THEME.text.onBrand, fontSize: 12, fontWeight: '800' },
-  secondaryButton: { alignItems: 'center', padding: 12 },
-  secondaryText: { color: THEME.text.secondary, fontSize: 11, fontWeight: '700' },
-  disabled: { opacity: .6 },
-  switchAuth: { marginTop: 16, color: THEME.brand.hover, textAlign: 'center', fontSize: 10, fontWeight: '700' },
-  playerScreen: { padding: 18, paddingBottom: 45 },
-  playerTitle: { marginTop: 6, color: THEME.text.primary, fontSize: 28, fontWeight: '900', letterSpacing: -.8 },
-  subtitle: { marginTop: 3, marginBottom: 16, color: THEME.text.secondary, fontSize: 13 },
-  playerFrame: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', justifyContent: 'center', borderRadius: 14, backgroundColor: THEME.bg.main, borderWidth: 1, borderColor: THEME.border.subtle },
-  webView: { flex: 1, backgroundColor: THEME.bg.main },
-  lyricPanel: { marginTop: 15, padding: 15, borderRadius: 15, backgroundColor: THEME.bg.surface, borderWidth: 1, borderColor: THEME.border.subtle },
-  lyricLine: { marginTop: 8, padding: 9, borderRadius: 8, color: THEME.text.muted, fontSize: 12, lineHeight: 18 },
-  lyricLineActive: { backgroundColor: THEME.brand.soft, color: THEME.brand.hover, fontWeight: '800' },
-  licenseText: { marginTop: 12, color: THEME.text.muted, fontSize: 9 },
-  busyOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.bg.overlay },
-});
+function makeStyles(t: ThemeShape) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: t.bg.main },
+    page: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 56 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: t.bg.main },
+
+    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+    brand: { color: t.text.primary, fontSize: 26, fontWeight: '900', letterSpacing: -1.2 },
+    brandDot: { color: t.brand.accent },
+    brandCaption: { marginTop: 1, color: t.text.muted, fontSize: 8, fontWeight: '800', letterSpacing: 1.8 },
+    topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    roundButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    roundSmall: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.elevated },
+    roundButtonText: { color: t.text.primary, fontSize: 18, fontWeight: '700', lineHeight: 22 },
+    avatarButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: t.brand.primary },
+    avatarText: { color: t.text.onBrand, fontSize: 15, fontWeight: '800' },
+    signInButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: t.brand.primary },
+    signInText: { color: t.text.onBrand, fontSize: 12, fontWeight: '800' },
+    pressedSoft: { backgroundColor: t.brand.softHover, borderColor: t.brand.accent },
+
+    upNext: { marginBottom: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    upNextHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    upNextLabel: { color: t.text.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
+    manageButton: { marginLeft: 'auto', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    manageText: { color: t.brand.hover, fontSize: 11, fontWeight: '700' },
+    upNextList: { gap: 8, paddingTop: 10 },
+    upNextItem: { width: 190, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border.subtle, backgroundColor: t.bg.elevated },
+    upNextItemFirst: { borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    upNextNumber: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: t.border.default },
+    upNextNumberFirst: { backgroundColor: t.brand.primary },
+    upNextNumberText: { color: t.text.secondary, fontSize: 12, fontWeight: '800' },
+    upNextNumberTextFirst: { color: t.text.onBrand },
+    upNextCopy: { flex: 1, minWidth: 0 },
+    upNextTitle: { color: t.text.primary, fontSize: 12, fontWeight: '700' },
+    upNextArtist: { marginTop: 1, color: t.text.muted, fontSize: 10 },
+    upNextEmpty: { marginTop: 8, color: t.text.muted, fontSize: 12 },
+    countBadge: { minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: 11, backgroundColor: t.brand.soft },
+    countBadgeText: { color: t.brand.hover, fontSize: 11, fontWeight: '800' },
+
+    searchPill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    searchGlyph: { color: t.text.muted, fontSize: 18 },
+    searchField: { flex: 1, height: 46, color: t.text.primary, fontSize: 14 },
+    searchClear: { color: t.text.muted, fontSize: 22, paddingHorizontal: 4 },
+
+    tabs: { gap: 8, paddingVertical: 14 },
+    tab: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.default },
+    tabActive: { backgroundColor: t.brand.primary, borderColor: t.brand.primary },
+    tabText: { color: t.text.secondary, fontSize: 12, fontWeight: '700' },
+    tabTextActive: { color: t.text.onBrand },
+
+    section: { marginTop: 4, gap: 0 },
+    sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 },
+    kicker: { color: t.brand.hover, fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
+    sectionTitle: { marginTop: 4, color: t.text.primary, fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+    countText: { color: t.text.muted, fontSize: 11 },
+    chips: { gap: 8, paddingBottom: 14 },
+    chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    chipActive: { borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    chipText: { color: t.text.secondary, fontSize: 11, fontWeight: '700' },
+    chipTextActive: { color: t.brand.hover },
+
+    shelf: { marginBottom: 14 },
+    shelfTitle: { marginBottom: 8, color: t.text.primary, fontSize: 16, fontWeight: '800' },
+    shelfList: { gap: 10, paddingBottom: 4 },
+    shelfCard: { width: 128, padding: 8, borderRadius: 14, borderWidth: 1, borderColor: t.border.subtle, backgroundColor: t.bg.surface },
+    shelfArt: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderRadius: 10 },
+    shelfArtText: { color: '#FFFFFF', fontSize: 30, fontWeight: '700' },
+    shelfName: { color: t.text.primary, fontSize: 13, fontWeight: '800' },
+    shelfSub: { marginTop: 2, color: t.text.muted, fontSize: 11 },
+
+    songCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, padding: 10, borderRadius: 16, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.subtle },
+    songCover: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+    coverGlyph: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+    songInfo: { flex: 1, minWidth: 0 },
+    songTitle: { color: t.text.primary, fontSize: 14, fontWeight: '800' },
+    songArtist: { marginTop: 2, color: t.text.secondary, fontSize: 12 },
+    songMeta: { marginTop: 3, color: t.text.muted, fontSize: 10 },
+    songActions: { flexDirection: 'row', gap: 2 },
+    miniButton: { minWidth: 30, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+    miniText: { color: t.text.secondary, fontSize: 16, fontWeight: '700' },
+    favoriteText: { color: t.brand.accent, fontSize: 16, fontWeight: '800' },
+    removeText: { color: t.status.dangerText, fontSize: 13, fontWeight: '800' },
+
+    emptyPanel: { padding: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border.strong },
+    emptyText: { color: t.text.secondary, textAlign: 'center', fontSize: 12, lineHeight: 18 },
+    muted: { marginTop: 6, color: t.text.secondary, fontSize: 12, lineHeight: 18 },
+    errorText: { marginVertical: 9, color: t.status.errorText, fontSize: 12, lineHeight: 18 },
+    footerText: { marginTop: 28, color: t.text.muted, textAlign: 'center', fontSize: 10, lineHeight: 15 },
+    linkText: { marginTop: 8, color: t.brand.hover, fontSize: 12, fontWeight: '700' },
+    hintText: { color: t.text.muted, fontSize: 11 },
+
+    card: { marginTop: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: t.border.subtle, backgroundColor: t.bg.surface },
+    cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 4 },
+    cardHeadCopy: { flex: 1, minWidth: 0 },
+    cardIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: t.brand.soft },
+    cardIconText: { color: t.brand.hover, fontSize: 17 },
+    cardTitle: { color: t.text.primary, fontSize: 16, fontWeight: '800' },
+    cardDesc: { marginTop: 4, color: t.text.secondary, fontSize: 12, lineHeight: 18 },
+
+    plHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    plTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    chevBadge: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.elevated },
+    chevText: { color: t.text.secondary, fontSize: 14, fontWeight: '800', lineHeight: 16 },
+    plRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, padding: 6, borderRadius: 12 },
+    plThumb: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+    plThumbText: { color: '#FFFFFF', fontSize: 15 },
+    plName: { flex: 1, color: t.text.primary, fontSize: 13, fontWeight: '700' },
+    plCount: { color: t.text.muted, fontSize: 12 },
+
+    lobbyCard: { marginTop: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    lobbyTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    lobbyIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: t.brand.primary },
+    lobbyIconText: { color: t.text.onBrand, fontSize: 20 },
+    lobbyEyebrow: { color: t.text.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1.4 },
+    lobbyCodeBox: { alignItems: 'center', marginTop: 14, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: t.brand.border, backgroundColor: t.bg.input },
+    lobbyCode: { color: t.brand.hover, fontSize: 28, fontWeight: '900', letterSpacing: 8 },
+    lobbyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+    lobbyHeading: { marginTop: 18, marginBottom: 4, color: t.text.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.5, textTransform: 'uppercase' },
+    lobbyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+    lobbyAvatar: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: t.bg.elevated },
+    lobbyAvatarText: { color: t.text.primary, fontSize: 12, fontWeight: '800' },
+    lobbyName: { flex: 1, color: t.text.primary, fontSize: 13, fontWeight: '700' },
+    hostBadge: { paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden', borderRadius: 999, backgroundColor: t.brand.primary, color: t.text.onBrand, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
+
+    playlistBar: { marginBottom: 14 },
+    playlistSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    createPlaylistRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    input: { minHeight: 46, marginTop: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.input, color: t.text.primary, fontSize: 14 },
+    flexInput: { flex: 1, marginTop: 0 },
+    smallButton: { alignItems: 'center', justifyContent: 'center', minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: t.brand.primary },
+    smallButtonText: { color: t.text.onBrand, fontSize: 12, fontWeight: '800' },
+    outlineButton: { alignItems: 'center', justifyContent: 'center', minHeight: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: t.border.strong, backgroundColor: t.bg.surface },
+    signOutButton: { marginTop: 16, marginBottom: 4 },
+
+    queueCount: { color: t.brand.hover, fontSize: 14, fontWeight: '800' },
+    queueItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.border.subtle },
+    queueNumber: { color: t.text.muted, fontSize: 11, fontWeight: '800' },
+    queueNumberActive: { color: t.brand.hover },
+    queueSong: { flex: 1, minWidth: 0 },
+    queueButtons: { flexDirection: 'row', gap: 4 },
+
+    authWrap: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 460, alignSelf: 'center', padding: 20 },
+    backButton: { alignSelf: 'flex-start', marginBottom: 20 },
+    backText: { color: t.text.secondary, fontSize: 13, fontWeight: '700' },
+    authCard: { marginTop: 18, padding: 22, borderRadius: 22, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.default },
+    primaryButton: { alignItems: 'center', justifyContent: 'center', minHeight: 46, marginTop: 14, borderRadius: 999, backgroundColor: t.brand.primary },
+    primaryButtonPressed: { backgroundColor: t.brand.accent },
+    primaryButtonText: { color: t.text.onBrand, fontSize: 13, fontWeight: '800' },
+    secondaryButton: { alignItems: 'center', padding: 12 },
+    secondaryText: { color: t.text.secondary, fontSize: 12, fontWeight: '700' },
+    disabled: { opacity: 0.5 },
+    switchAuth: { marginTop: 16, color: t.brand.hover, textAlign: 'center', fontSize: 12, fontWeight: '700' },
+
+    heroCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    heroAvatar: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center', borderRadius: 30, backgroundColor: t.brand.primary },
+    heroAvatarText: { color: t.text.onBrand, fontSize: 24, fontWeight: '900' },
+    heroName: { color: t.text.primary, fontSize: 18, fontWeight: '800' },
+    heroEmail: { marginTop: 1, color: t.text.secondary, fontSize: 12 },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+    roleChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    roleChipAdmin: { borderColor: t.brand.border, backgroundColor: t.brand.soft },
+    roleChipText: { color: t.text.secondary, fontSize: 10, fontWeight: '800' },
+    roleChipTextAdmin: { color: t.brand.hover },
+    segmented: { flexDirection: 'row', gap: 6, marginTop: 12, padding: 4, borderRadius: 999, backgroundColor: t.bg.input, borderWidth: 1, borderColor: t.border.default },
+    segment: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999 },
+    segmentActive: { backgroundColor: t.brand.primary },
+    segmentText: { color: t.text.secondary, fontSize: 12, fontWeight: '700' },
+    segmentTextActive: { color: t.text.onBrand },
+    codesBox: { marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.status.warningBorder, backgroundColor: t.status.warningBg },
+    codesNote: { color: t.status.warning, fontSize: 12, lineHeight: 18 },
+    codesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+    codeChip: { paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden', borderRadius: 8, backgroundColor: t.bg.input, color: t.text.primary, fontSize: 13, letterSpacing: 1, fontWeight: '700' },
+    secretBox: { marginTop: 10, padding: 12, overflow: 'hidden', borderRadius: 12, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.input, color: t.text.primary, fontSize: 15, letterSpacing: 1.5, fontWeight: '700', textAlign: 'center' },
+
+    playerScreen: { padding: 18, paddingBottom: 45 },
+    playerTitle: { marginTop: 6, color: t.text.primary, fontSize: 28, fontWeight: '900', letterSpacing: -0.8 },
+    subtitle: { marginTop: 3, marginBottom: 16, color: t.text.secondary, fontSize: 14 },
+    playerFrame: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', justifyContent: 'center', borderRadius: 14, backgroundColor: THEME.bg.main, borderWidth: 1, borderColor: t.border.subtle },
+    webView: { flex: 1, backgroundColor: THEME.bg.main },
+    lyricPanel: { marginTop: 15, padding: 15, borderRadius: 16, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.subtle },
+    lyricLine: { marginTop: 8, padding: 9, borderRadius: 8, color: t.text.muted, fontSize: 13, lineHeight: 19 },
+    lyricLineActive: { backgroundColor: t.brand.soft, color: t.brand.hover, fontWeight: '800' },
+    licenseText: { marginTop: 12, color: t.text.muted, fontSize: 10 },
+
+    modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
+    sheet: { padding: 20, paddingBottom: 30, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.bg.surface },
+    sheetTitle: { color: t.text.primary, fontSize: 18, fontWeight: '800' },
+    sheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.border.subtle, backgroundColor: t.bg.elevated },
+    sheetRowText: { flex: 1, color: t.text.primary, fontSize: 14, fontWeight: '700' },
+
+    busyOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg.overlay },
+  });
+}
+
+export default function App() {
+  return (
+    <>
+      <AppMain />
+      <SplashOverlay />
+    </>
+  );
+}

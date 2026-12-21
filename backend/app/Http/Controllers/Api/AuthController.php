@@ -116,6 +116,6 @@ class AuthController extends Controller
 
     private function userPayload(User $user): array
     {
-        return $user->only(['id', 'name', 'email', 'role']);
+        return $user->only(['id', 'name', 'email', 'role']) + ['two_factor_enabled' => (bool) $user->two_factor_confirmed_at];
     }
 }
