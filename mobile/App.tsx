@@ -1,9 +1,13 @@
 import SplashOverlay from './SplashOverlay';
+import AuthField from './AuthField';
+import PasswordInput from './PasswordInput';
+import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Alert,
   KeyboardAvoidingView,
   Linking,
@@ -98,6 +102,17 @@ type ThemeMode = 'system' | 'light' | 'dark';
 
 const COVER_TONES = ['#B8705F', '#C93F55', '#B98543', '#4F7C99', '#B96F8E', '#5E9174', '#D07766', '#B49A45'];
 const MAIN_TABS = ['Discover', 'For you', 'Favorites', 'Recently played', 'Recently added', 'Playlists', 'Queue', 'Lobby'];
+const DRAWER_ITEMS: { tab: string; glyph: string; label?: string }[] = [
+  { tab: 'Discover', glyph: '⌕' },
+  { tab: 'For you', glyph: '★' },
+  { tab: 'Recently added', glyph: '✦' },
+  { tab: 'Favorites', glyph: '♡' },
+  { tab: 'Recently played', glyph: '◷' },
+  { tab: 'Playlists', glyph: '♫' },
+  { tab: 'Queue', glyph: '≡' },
+  { tab: 'Lobby', glyph: '⌂' },
+  { tab: 'Account', glyph: '○', label: 'Account settings' },
+];
 
 type User = { id: number; name: string; email: string; role: string; two_factor_enabled?: boolean };
 type Category = { id: number; name: string; slug: string };
@@ -248,6 +263,7 @@ function AppMain() {
   const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
   const [playlistsOpen, setPlaylistsOpen] = useState(true);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -780,43 +796,56 @@ function AppMain() {
   }
 
   if (authMode) {
+    const tone = { bg: theme.bg.input, border: theme.border.default, focus: theme.brand.accent, text: theme.text.primary, muted: theme.text.muted };
+    const registering = authMode === 'register';
     return (
       <SafeAreaView style={styles.screen}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.authWrap}>
-          <Pressable onPress={closeAuth}><Text style={styles.backText}>‹  Back to songs</Text></Pressable>
-          <View style={styles.authCard}>
-            <Text style={styles.kicker}>{authMode === 'register' ? 'MAKE IT YOURS' : needsCode ? 'ONE MORE STEP' : 'WELCOME BACK'}</Text>
-            <Text style={styles.sectionTitle}>{authMode === 'register' ? 'Create your account' : needsCode ? 'Verify it\u2019s you' : 'Sign in'}</Text>
-            <Text style={styles.muted}>
-              {needsCode
-                ? 'Open your authenticator app and enter the 6-digit code for Awitify. Lost your phone? Use a recovery code.'
-                : 'Your playlists and favorites sync with the Laravel service.'}
-            </Text>
-            {authMode === 'register' ? <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.text.muted} style={styles.input} autoComplete="name" /> : null}
-            {!needsCode ? (
-              <>
-                <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor={theme.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-                <TextInput value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} />
-              </>
-            ) : (
-              <TextInput value={twoFactorCode} onChangeText={setTwoFactorCode} placeholder="123456 or a recovery code" placeholderTextColor={theme.text.muted} style={styles.input} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" autoFocus />
-            )}
-            {authMode === 'register' ? <TextInput value={passwordConfirmation} onChangeText={setPasswordConfirmation} placeholder="Confirm password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry autoComplete="new-password" /> : null}
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <Pressable disabled={busy} onPress={submitAuth} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, busy && styles.disabled]}>
-              <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : authMode === 'register' ? 'Create account' : needsCode ? 'Verify and sign in' : 'Sign in'}</Text>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Pressable onPress={closeAuth} hitSlop={8} style={styles.authBack}>
+              <Ionicons name="chevron-back" size={18} color={theme.text.secondary} />
+              <Text style={styles.backText}>Back to songs</Text>
             </Pressable>
-            {!needsCode ? (
-              <Pressable onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }}>
-                <Text style={styles.switchAuth}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</Text>
+            <View style={styles.authBrand}>
+              <Image source={require('./assets/awitify-icon.png')} style={styles.authLogo} />
+              <Text style={styles.authWord}>awit<Text style={styles.brandDot}>ify</Text></Text>
+              <Text style={styles.authTag}>YOUR VOICE. YOUR STAGE.</Text>
+            </View>
+            <View style={styles.authCard}>
+              <Text style={styles.authTitle}>{registering ? 'Create your account' : needsCode ? 'Verify it\u2019s you' : 'Welcome back'}</Text>
+              <Text style={styles.authSub}>
+                {needsCode
+                  ? 'Open your authenticator app and enter the 6-digit code for Awitify. Lost your phone? Use a recovery code.'
+                  : registering
+                    ? 'Join Awitify to save favorites, playlists and your queue.'
+                    : 'Sign in to your playlists, favorites and song queue.'}
+              </Text>
+              {registering ? <AuthField tone={tone} icon="person-outline" value={name} onChangeText={setName} placeholder="Your name" autoComplete="name" autoCapitalize="words" /> : null}
+              {!needsCode ? (
+                <>
+                  <AuthField tone={tone} icon="mail-outline" value={email} onChangeText={setEmail} placeholder="Email address" keyboardType="email-address" autoComplete="email" />
+                  <AuthField tone={tone} icon="lock-closed-outline" password value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" autoComplete={registering ? 'new-password' : 'current-password'} />
+                </>
+              ) : (
+                <AuthField tone={tone} icon="keypad-outline" value={twoFactorCode} onChangeText={setTwoFactorCode} placeholder="123456 or a recovery code" autoCorrect={false} autoComplete="one-time-code" autoFocus />
+              )}
+              {registering ? <AuthField tone={tone} icon="lock-closed-outline" password value={passwordConfirmation} onChangeText={setPasswordConfirmation} placeholder="Confirm password" autoComplete="new-password" /> : null}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              <Pressable disabled={busy} onPress={submitAuth} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, busy && styles.disabled]}>
+                <Text style={styles.primaryButtonText}>{busy ? 'Please waitâ€¦' : registering ? 'Create account' : needsCode ? 'Verify and sign in' : 'Sign in'}</Text>
               </Pressable>
-            ) : (
-              <Pressable onPress={() => { setNeedsCode(false); setTwoFactorCode(''); setError(''); }}>
-                <Text style={styles.switchAuth}>Use a different account</Text>
-              </Pressable>
-            )}
-          </View>
+              {!needsCode ? (
+                <Pressable onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }}>
+                  <Text style={styles.switchAuth}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</Text>
+                </Pressable>
+              ) : (
+                <Pressable onPress={() => { setNeedsCode(false); setTwoFactorCode(''); setError(''); }}>
+                  <Text style={styles.switchAuth}>Use a different account</Text>
+                </Pressable>
+              )}
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -830,7 +859,7 @@ function AppMain() {
 
   const cardHead = (icon: string, title: string, description: string) => (
     <View style={styles.cardHead}>
-      <View style={styles.cardIcon}><Text style={styles.cardIconText}>{icon}</Text></View>
+      <View style={styles.cardIcon}><Ionicons name={icon as any} size={19} color={theme.brand.hover} /></View>
       <View style={styles.cardHeadCopy}>
         <Text style={styles.cardTitle}>{title}</Text>
         <Text style={styles.cardDesc}>{description}</Text>
@@ -852,10 +881,10 @@ function AppMain() {
           <Text numberOfLines={1} style={styles.songMeta}>{song.category?.name ?? 'Song'} · {formatDuration(song.duration_seconds)}</Text>
         </Pressable>
         <View style={styles.songActions}>
-          <Pressable onPress={() => (user ? toggleFavorite(song) : requireSignIn())} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+          <Pressable onPress={() => toggleFavorite(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
             <Text style={isFavorite ? styles.favoriteText : styles.miniText}>{isFavorite ? '♥' : '♡'}</Text>
           </Pressable>
-          <Pressable onPress={() => (user ? addToQueue(song) : requireSignIn())} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
+          <Pressable onPress={() => addToQueue(song)} style={({ pressed }) => [styles.miniButton, pressed && styles.pressedSoft]}>
             <Text style={styles.miniText}>＋</Text>
           </Pressable>
           {lobby ? (
@@ -1033,29 +1062,29 @@ function AppMain() {
             <Text numberOfLines={1} style={styles.heroName}>{user.name}</Text>
             <Text numberOfLines={1} style={styles.heroEmail}>{user.email}</Text>
             <View style={styles.chipRow}>
-              <View style={[styles.roleChip, isAdminLike && styles.roleChipAdmin]}><Text style={[styles.roleChipText, isAdminLike && styles.roleChipTextAdmin]}>{isAdminLike ? '★ Administrator' : '♫ Singer'}</Text></View>
-              {tfaOn ? <View style={styles.roleChip}><Text style={styles.roleChipText}>🔒 2-step on</Text></View> : null}
+              <View style={[styles.roleChip, isAdminLike && styles.roleChipAdmin]}><Ionicons name={isAdminLike ? 'star' : 'mic'} size={12} color={isAdminLike ? theme.brand.hover : theme.text.secondary} /><Text style={[styles.roleChipText, isAdminLike && styles.roleChipTextAdmin]}>{isAdminLike ? 'Administrator' : 'Singer'}</Text></View>
+              {tfaOn ? <View style={styles.roleChip}><Ionicons name="shield-checkmark" size={12} color={theme.status.success} /><Text style={styles.roleChipText}>2-step on</Text></View> : null}
             </View>
           </View>
         </View>
 
         <View style={styles.card}>
-          {cardHead('☺', 'Profile information', 'Update the display name and email linked to your account.')}
+          {cardHead('person-outline', 'Profile information', 'Update the display name and email linked to your account.')}
           <TextInput value={profileName} onChangeText={setProfileName} placeholder="Your name" placeholderTextColor={theme.text.muted} style={styles.input} />
           <TextInput value={profileEmail} onChangeText={setProfileEmail} placeholder="Email address" placeholderTextColor={theme.text.muted} style={styles.input} keyboardType="email-address" autoCapitalize="none" />
           <Pressable onPress={saveProfile} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Save profile</Text></Pressable>
         </View>
 
         <View style={styles.card}>
-          {cardHead('⚿', 'Change password', 'Choose a strong password to keep your playlists and queue protected.')}
-          <TextInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
-          <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="New password (8+ characters)" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
-          <TextInput value={newPasswordConfirm} onChangeText={setNewPasswordConfirm} placeholder="Confirm new password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          {cardHead('key-outline', 'Change password', 'Choose a strong password to keep your playlists and queue protected.')}
+          <PasswordInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          <PasswordInput value={newPassword} onChangeText={setNewPassword} placeholder="New password (8+ characters)" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+          <PasswordInput value={newPasswordConfirm} onChangeText={setNewPasswordConfirm} placeholder="Confirm new password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
           <Pressable onPress={updatePassword} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}><Text style={styles.primaryButtonText}>Update password</Text></Pressable>
         </View>
 
         <View style={styles.card}>
-          {cardHead('🔒', 'Two-factor authentication', 'Add a second step at sign-in using a 6-digit code from an authenticator app.')}
+          {cardHead('shield-checkmark-outline', 'Two-factor authentication', 'Add a second step at sign-in using a 6-digit code from an authenticator app.')}
           {recoveryCodes ? (
             <View style={styles.codesBox}>
               <Text style={styles.codesNote}>Save your recovery codes now. Each works once if you lose your phone, and they will not be shown again.</Text>
@@ -1071,7 +1100,7 @@ function AppMain() {
           {tfaOn ? (
             <>
               <Text style={styles.cardDesc}>Your account is protected. Confirm your password to create new recovery codes or turn this off.</Text>
-              <TextInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+              <PasswordInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
               <View style={styles.lobbyActions}>
                 <Pressable disabled={!tfaPassword} onPress={newRecoveryCodes} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft, !tfaPassword && styles.disabled]}><Text style={styles.secondaryText}>New recovery codes</Text></Pressable>
                 <Pressable disabled={!tfaPassword} onPress={turnOffTwoFactor} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft, !tfaPassword && styles.disabled]}><Text style={styles.removeText}>Turn off</Text></Pressable>
@@ -1092,18 +1121,18 @@ function AppMain() {
           ) : (
             <>
               <Text style={styles.cardDesc}>You will need an authenticator app such as Google Authenticator, Microsoft Authenticator, or Authy.</Text>
-              <TextInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password to begin" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
+              <PasswordInput value={tfaPassword} onChangeText={setTfaPassword} placeholder="Confirm your password to begin" placeholderTextColor={theme.text.muted} style={styles.input} secureTextEntry />
               <Pressable disabled={!tfaPassword} onPress={startTwoFactor} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed, !tfaPassword && styles.disabled]}><Text style={styles.primaryButtonText}>Turn on</Text></Pressable>
             </>
           )}
         </View>
 
         <View style={styles.card}>
-          {cardHead('◐', 'Appearance', 'Choose how Awitify looks on this phone.')}
+          {cardHead('contrast-outline', 'Appearance', 'Choose how Awitify looks on this phone.')}
           <View style={styles.segmented}>
             {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => (
               <Pressable key={mode} onPress={() => changeTheme(mode)} style={[styles.segment, themeMode === mode && styles.segmentActive]}>
-                <Text style={[styles.segmentText, themeMode === mode && styles.segmentTextActive]}>{mode === 'light' ? '☀ Light' : mode === 'dark' ? '☾ Dark' : 'System'}</Text>
+                <><Ionicons name={mode === 'light' ? 'sunny-outline' : mode === 'dark' ? 'moon-outline' : 'phone-portrait-outline'} size={14} color={themeMode === mode ? theme.text.onBrand : theme.text.secondary} /><Text style={[styles.segmentText, themeMode === mode && styles.segmentTextActive]}>{mode === 'light' ? 'Light' : mode === 'dark' ? 'Dark' : 'System'}</Text></>
               </Pressable>
             ))}
           </View>
@@ -1119,6 +1148,9 @@ function AppMain() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.topRow}>
+          <Pressable accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} style={({ pressed }) => [styles.roundButton, pressed && styles.pressedSoft]}>
+            <Text style={styles.roundButtonText}>☰</Text>
+          </Pressable>
           <View>
             <Text style={styles.brand}>awit<Text style={styles.brandDot}>ify</Text></Text>
             <Text style={styles.brandCaption}>YOUR VOICE. YOUR STAGE.</Text>
@@ -1240,6 +1272,63 @@ function AppMain() {
         <Text style={styles.footerText}>The web and mobile apps use the same Laravel API and PostgreSQL data.</Text>
       </ScrollView>
 
+      <Modal visible={menuOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMenuOpen(false)}>
+        <View style={styles.drawerWrap}>
+          <SafeAreaView style={styles.drawer}>
+            <View style={styles.drawerHead}>
+              <Text style={styles.brand}>awit<Text style={styles.brandDot}>ify</Text></Text>
+              <Pressable accessibilityLabel="Close menu" onPress={() => setMenuOpen(false)} style={({ pressed }) => [styles.roundButton, pressed && styles.pressedSoft]}>
+                <Text style={styles.roundButtonText}>✕</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.drawerLabel}>LIBRARY</Text>
+            <ScrollView style={styles.drawerScroll}>
+              {DRAWER_ITEMS.map((item) => {
+                const active = activeTab === item.tab;
+                return (
+                  <Pressable
+                    key={item.tab}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      if (item.tab === 'Account' && !user) { setAuthMode('login'); return; }
+                      setActiveTab(item.tab);
+                      if (item.tab !== 'Discover') setCategorySlug('');
+                    }}
+                    style={({ pressed }) => [styles.drawerItem, active && styles.drawerItemActive, pressed && styles.pressedSoft]}
+                  >
+                    <Text style={[styles.drawerGlyph, active && styles.drawerGlyphActive]}>{item.glyph}</Text>
+                    <Text style={[styles.drawerText, active && styles.drawerTextActive]}>{item.label ?? item.tab}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <View style={styles.drawerFooter}>
+              <Pressable onPress={() => changeTheme(isDark ? 'light' : 'dark')} style={({ pressed }) => [styles.drawerItem, pressed && styles.pressedSoft]}>
+                <Text style={styles.drawerGlyph}>{isDark ? '☀' : '☾'}</Text>
+                <Text style={styles.drawerText}>{isDark ? 'Light mode' : 'Dark mode'}</Text>
+              </Pressable>
+              {user ? (
+                <View style={styles.drawerProfile}>
+                  <View style={styles.avatarButton}><Text style={styles.avatarText}>{initial}</Text></View>
+                  <View style={styles.cardHeadCopy}>
+                    <Text numberOfLines={1} style={styles.drawerProfileName}>{user.name}</Text>
+                    <Text style={styles.songMeta}>Account settings</Text>
+                  </View>
+                  <Pressable onPress={() => { setMenuOpen(false); signOut(); }} style={({ pressed }) => [styles.outlineButton, pressed && styles.pressedSoft]}>
+                    <Text style={styles.removeText}>Sign out</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable onPress={() => { setMenuOpen(false); setAuthMode('login'); }} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
+                  <Text style={styles.primaryButtonText}>Sign in</Text>
+                </Pressable>
+              )}
+            </View>
+          </SafeAreaView>
+          <Pressable accessibilityLabel="Close menu" style={styles.drawerBackdrop} onPress={() => setMenuOpen(false)} />
+        </View>
+      </Modal>
+
       <Modal visible={pickerSong !== null} transparent animationType="slide" onRequestClose={() => setPickerSong(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setPickerSong(null)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
@@ -1267,11 +1356,11 @@ function makeStyles(t: ThemeShape) {
     page: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 56 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: t.bg.main },
 
-    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+    topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
     brand: { color: t.text.primary, fontSize: 26, fontWeight: '900', letterSpacing: -1.2 },
     brandDot: { color: t.brand.accent },
     brandCaption: { marginTop: 1, color: t.text.muted, fontSize: 8, fontWeight: '800', letterSpacing: 1.8 },
-    topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    topActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 'auto' },
     roundButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
     roundSmall: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.elevated },
     roundButtonText: { color: t.text.primary, fontSize: 18, fontWeight: '700', lineHeight: 22 },
@@ -1405,7 +1494,7 @@ function makeStyles(t: ThemeShape) {
     authWrap: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 460, alignSelf: 'center', padding: 20 },
     backButton: { alignSelf: 'flex-start', marginBottom: 20 },
     backText: { color: t.text.secondary, fontSize: 13, fontWeight: '700' },
-    authCard: { marginTop: 18, padding: 22, borderRadius: 22, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.default },
+    authCard: { marginTop: 8, paddingHorizontal: 22, paddingTop: 24, paddingBottom: 26, borderRadius: 28, backgroundColor: t.bg.surface, borderWidth: 1, borderColor: t.border.default },
     primaryButton: { alignItems: 'center', justifyContent: 'center', minHeight: 46, marginTop: 14, borderRadius: 999, backgroundColor: t.brand.primary },
     primaryButtonPressed: { backgroundColor: t.brand.accent },
     primaryButtonText: { color: t.text.onBrand, fontSize: 13, fontWeight: '800' },
@@ -1420,12 +1509,12 @@ function makeStyles(t: ThemeShape) {
     heroName: { color: t.text.primary, fontSize: 18, fontWeight: '800' },
     heroEmail: { marginTop: 1, color: t.text.secondary, fontSize: 12 },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-    roleChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
+    roleChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: t.border.default, backgroundColor: t.bg.surface },
     roleChipAdmin: { borderColor: t.brand.border, backgroundColor: t.brand.soft },
     roleChipText: { color: t.text.secondary, fontSize: 10, fontWeight: '800' },
     roleChipTextAdmin: { color: t.brand.hover },
     segmented: { flexDirection: 'row', gap: 6, marginTop: 12, padding: 4, borderRadius: 999, backgroundColor: t.bg.input, borderWidth: 1, borderColor: t.border.default },
-    segment: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999 },
+    segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: 999 },
     segmentActive: { backgroundColor: t.brand.primary },
     segmentText: { color: t.text.secondary, fontSize: 12, fontWeight: '700' },
     segmentTextActive: { color: t.text.onBrand },
@@ -1451,6 +1540,29 @@ function makeStyles(t: ThemeShape) {
     sheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.border.subtle, backgroundColor: t.bg.elevated },
     sheetRowText: { flex: 1, color: t.text.primary, fontSize: 14, fontWeight: '700' },
 
+    drawerWrap: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
+    drawer: { width: '82%', maxWidth: 320, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: t.bg.header, borderRightWidth: 1, borderRightColor: t.border.subtle },
+    drawerBackdrop: { flex: 1 },
+    drawerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 },
+    drawerLabel: { marginTop: 22, marginBottom: 8, marginLeft: 6, color: t.text.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.6 },
+    drawerScroll: { flex: 1 },
+    drawerItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: 12, borderRadius: 12 },
+    drawerItemActive: { backgroundColor: t.brand.soft },
+    drawerGlyph: { width: 22, textAlign: 'center', color: t.text.muted, fontSize: 17 },
+    drawerGlyphActive: { color: t.brand.accent },
+    drawerText: { color: t.text.secondary, fontSize: 14, fontWeight: '700' },
+    drawerTextActive: { color: t.brand.hover },
+    drawerFooter: { paddingTop: 10, borderTopWidth: 1, borderTopColor: t.border.subtle },
+    drawerProfile: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+    drawerProfileName: { color: t.text.primary, fontSize: 14, fontWeight: '800' },
+    authScroll: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14 },
+    authBack: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 12 },
+    authBrand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 190, paddingVertical: 18 },
+    authLogo: { width: 104, height: 104, borderRadius: 28 },
+    authWord: { marginTop: 18, color: t.text.primary, fontSize: 42, fontWeight: '900', letterSpacing: -1.6 },
+    authTag: { marginTop: 6, color: t.text.muted, fontSize: 10, fontWeight: '800', letterSpacing: 3 },
+    authTitle: { color: t.text.primary, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
+    authSub: { marginTop: 6, marginBottom: 6, color: t.text.secondary, fontSize: 13, lineHeight: 19 },
     busyOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg.overlay },
   });
 }
